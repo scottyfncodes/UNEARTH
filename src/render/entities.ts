@@ -1,10 +1,10 @@
 import type { Entity, GameMap, GameState } from '@/game/types';
 import { isDoorOpen, mapStateOf, terrainAt } from '@/game/world';
-import { getItem } from '@/content/items';
+import { getItem, SHINY_IDS } from '@/content/items';
 import { TILE_SIZE } from './constants';
 import { drawNpc } from './ck';
 import { blit } from './pixel';
-import { itemSprite, propSprite } from './sprites';
+import { hollowSprite, itemSprite, propSprite } from './sprites';
 
 const T = TILE_SIZE;
 
@@ -90,6 +90,38 @@ function drawDoor(ctx: CanvasRenderingContext2D, entity: Extract<Entity, { kind:
   ctx.fillRect(px + T * 0.12, py + T * 0.7, T * 0.76, 3);
   ctx.fillStyle = '#1a140e';
   ctx.fillRect(px + T * 0.46, py + T * 0.44, 4, 7);
+}
+
+/** Everything CK carried home, heaped beside the bed the way a cat would leave it. */
+function drawHoard(ctx: CanvasRenderingContext2D, state: GameState, px: number, py: number, time: number): void {
+  const found = state.inventory.filter((id) => SHINY_IDS.includes(id));
+  if (!found.length) return;
+  const size = T * 0.56;
+  shadow(ctx, px, py, 0.2 + Math.min(0.5, found.length * 0.05));
+  found.forEach((id, i) => {
+    const { x, y } = heapSpot(i, found.length);
+    blit(ctx, itemSprite(getItem(id)!.sprite), px + T / 2 + x * T - size / 2, py + T * 0.95 - size + y * T, size);
+  });
+  // One of them catches the window, then another.
+  const at = heapSpot(Math.floor(time / 1.6) * 5 % found.length, found.length);
+  const s = Math.sin(Math.min(1, (time % 1.6) / 0.4) * Math.PI) * 5;
+  ctx.fillStyle = 'rgba(255,252,235,0.95)';
+  ctx.fillRect(px + T / 2 + at.x * T - s / 2, py + T * 0.7 + at.y * T, s, 1.5);
+  ctx.fillRect(px + T / 2 + at.x * T - 0.75, py + T * 0.7 + at.y * T - s / 2 + 0.75, 1.5, s);
+}
+
+/** Where the i-th thing in a heap of n sits, in tiles from the middle of its foot: wide rows first, then narrower. */
+export function heapSpot(i: number, n: number): { x: number; y: number } {
+  let width = Math.max(1, Math.ceil((Math.sqrt(8 * n + 1) - 1) / 2));
+  let row = 0;
+  let at = i;
+  // Back to front: the top of the heap is drawn first, tucked behind the row below.
+  while (at >= width && width > 1) {
+    at -= width;
+    width--;
+    row++;
+  }
+  return { x: (at - (width - 1) / 2) * 0.3, y: -row * 0.24 };
 }
 
 export function drawEntity(ctx: CanvasRenderingContext2D, map: GameMap, entity: Entity, x: number, y: number, state: GameState, time: number): void {
@@ -198,6 +230,15 @@ export function drawEntity(ctx: CanvasRenderingContext2D, map: GameMap, entity: 
       break;
     }
     case 'decoration': {
+      if (entity.spriteId === 'hoard') {
+        drawHoard(ctx, state, px, py, time);
+        break;
+      }
+      if (entity.spriteId === 'hollow') {
+        // Half as big again as a tile: the one shape in the room everything else is arranged round.
+        blit(ctx, hollowSprite(), px - T / 4, py - T / 4, T * 1.5);
+        break;
+      }
       const used = !!mapStateOf(state, map.id).usedDecorations[entity.id];
       let alt = used;
       if (entity.spriteId === 'brazier') alt = state.inventory.includes('idol_sunstone');

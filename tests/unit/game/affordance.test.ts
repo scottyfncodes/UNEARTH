@@ -102,3 +102,13 @@ describe('digAffordance', () => {
     expect(checked).toBeGreaterThan(5);
   });
 });
+
+describe('the Hollow', () => {
+  it('says Nap once, and is only a place to look at after that', () => {
+    const at = { ...createInitialState(), mapId: 'vault', player: { pos: { x: 7, y: 6 }, facing: 'down' as const } };
+    expect(pawAffordance(MAPS, at)).toMatchObject({ verb: 'Nap', fresh: true });
+    const napped = attemptInteract(MAPS, at).state;
+    const back: GameState = { ...napped, mapId: 'vault', player: at.player };
+    expect(pawAffordance(MAPS, back)?.verb).not.toBe('Nap');
+  });
+});

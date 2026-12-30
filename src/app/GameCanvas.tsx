@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { dispatch, game, onGameEvent } from '@/core/game';
 import { MAPS } from '@/content/maps';
-import { cameraTarget, drawFrame } from '@/render/draw';
+import { cameraTarget, drawFrame, tileSizeFor } from '@/render/draw';
 import { fx, stepFx } from '@/render/fx';
 import { audio } from '@/engine/audio';
 import { computeCollarReading } from '@/game/collar';
@@ -10,6 +10,7 @@ import { dismissCard, isBlocking, ui } from '@/core/ui';
 import { createMotion, isHopping, snapMotion, stepHop, stepMotion } from '@/render/motion';
 import { TILE_SIZE } from '@/render/constants';
 import { NAP_AFTER } from '@/render/ck';
+import { stage } from '@/render/stage';
 import type { Direction } from '@/game/types';
 import { pressDig, pressDirection, pressInteract, pressJump, releaseDirection } from './controls';
 import { continueDialogue } from './typewriter';
@@ -102,14 +103,11 @@ export function GameCanvas() {
 
       const state = game.get();
       const map = MAPS[state.mapId]!;
-      // Size the window to the box the layout gives us. A room should fill
-      // the play area top to bottom where it can — a phone is tall — while
-      // showing between nine and eleven tiles across, so the art stays big
-      // and the camera still has somewhere to follow CK. Whatever is left
+      if (!ui.get().dream) stage.step(dt);
+      // Size the window to the box the layout gives us. Whatever is left
       // over past the room's edges is drawn as the region carrying on.
       const box = canvas.parentElement!.getBoundingClientRect();
-      const fillHeight = box.height / map.height;
-      const tilePx = Math.max(8, Math.min(box.width / 9, Math.max(box.width / 11, fillHeight)));
+      const tilePx = tileSizeFor(box, map.height);
       const w = Math.round((box.width / tilePx) * TILE_SIZE);
       const h = Math.round((box.height / tilePx) * TILE_SIZE);
       if (canvas.width !== w || canvas.height !== h) {
@@ -189,21 +187,38 @@ export function GameCanvas() {
       const hop = isHopping() ? stepHop(motion, sdt) : 0;
       if (!hop) stepMotion(motion, state.player.pos.x, state.player.pos.y, sdt);
 
+      // Lying down in the Hollow: CK steps into it, goes round, and settles.
+      const nap = stage.napInfo();
+      const into = nap ? Math.min(1, nap.t / 0.35) : 0;
+      const pos = nap ? { x: motion.x + (nap.at.x - motion.x) * into, y: motion.y + (nap.at.y - motion.y) * into } : { x: motion.x, y: motion.y };
+      const curled = nap?.lying || stage.isAsleep();
+
       // The camera leads a little in the direction CK is facing, so you see
       // more of where you're going than where you've been.
       const facing = LOOK[state.player.facing];
       lead.x += (facing.x * 0.9 - lead.x) * Math.min(1, dt * 3);
       lead.y += (facing.y * 0.9 - lead.y) * Math.min(1, dt * 3);
-      const aim = cameraTarget(map, { x: motion.x + lead.x, y: motion.y + lead.y }, w, h);
-      const ease = Math.min(1, dt * 8);
+      const aim = cameraTarget(map, nap ? nap.at : { x: motion.x + lead.x, y: motion.y + lead.y }, w, h);
+      const ease = Math.min(1, dt * (nap ? 2.2 : 8));
       camera.x += (aim.x - camera.x) * ease;
       camera.y += (aim.y - camera.y) * ease;
 
       stepFx(sdt, map.region, map.width * TILE_SIZE, map.height * TILE_SIZE, !!map.dark);
       // Keep the walk cycle going briefly after each step so held-down
       // movement reads as one continuous trot rather than a stutter.
-      const walking = time - lastMovedAt < 0.22 && !hop;
-      drawFrame(ctx, map, state, { pos: { x: motion.x, y: motion.y }, walking, time, clock: gameClock, hop, idle: time - lastActiveAt, camera, width: w, height: h });
+      const walking = nap ? !nap.lying : time - lastMovedAt < 0.22 && !hop;
+      drawFrame(ctx, map, state, {
+        pos,
+        walking,
+        facing: nap && !nap.lying ? nap.facing : state.player.facing,
+        time,
+        clock: gameClock,
+        hop,
+        idle: curled ? NAP_AFTER : time - lastActiveAt,
+        camera,
+        width: w,
+        height: h,
+      });
       raf = requestAnimationFrame(frame);
     };
 

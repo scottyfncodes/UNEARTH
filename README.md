@@ -27,13 +27,13 @@ NOTICE → INVESTIGATE → INTERPRET → LOCATE → DIG → DISCOVER
 
 | | Where | What happens |
 |---|---|---|
-| Prologue | **Home** — *Twenty Minutes* | Dad leaves. A vase falls (a shiny rolls out). A book falls (the note falls out). |
+| Prologue | **Home** — *Twenty Minutes* | Dad walks out of the door. A vase falls (a shiny rolls out). A book falls (the note falls out). |
 | | **The Meadow** | Old Shellby the tortoise, who remembers everything slightly wrong. A magpie who buried her best bottlecap and forgot which side of the stump. Molehills (always moles). Three roads. |
 | | **Dad's Old Dig Site** *(optional)* | Dad's abandoned camp: a neat grid of trenches, every one empty; a dig log pointing at the one find he never came back for; junk everywhere; Mortimer the Mole, who explains the collar with contempt; and a tarp that isn't holding anything up — down into **The Old Trench**. |
 | Chapter I | **The Forgotten Temple** (3 rooms) | Follow the guardian's stare to half a bronze key; squeeze behind it for the other half. A strip of slightly-wrong bricks across a corridor, a frieze of a small figure leaping them, and a loose pebble to find out for sure. Grit from a loose ceiling. Push a block into a pit for a secret lever. Lift the **Sunstone** — and run from the boulder. |
 | | **The Old Well** | The way down — pitch black until CK carries the Sunstone. |
 | Chapter II | **The Sunken Crypt** (5 rooms + the Last Passage) | Dark rooms lit only by CK's glow. Pip the bat teaches CK to **mew into the dark and listen**. Ceilings that trickle before they drop. **The Crumbling Span**: a bridge that holds just long enough, with gaps to hop. Pip the bat. A weighted-plate door and a floor of spikes with a heartbeat. Three pieces of the **Moon Seal**, the last one buried among the keepers' decoy moons. Dad's hat, thick with dust. **The Hush** *(optional)*: so black the Sunstone barely reaches past CK's whiskers, and a causeway of loose stones that forks over a pit. Dad turned back here. |
-| Chapter III | **The Hollow** | Where Dad had to stop — and where CK doesn't. |
+| Chapter III | **The Hollow** | Where Dad had to stop — and where CK doesn't. Six stone cats asleep in a ring, and one warm place left empty in the middle. |
 
 Along the way: **17 shinies** to hoard, **5 pages of Dad's field notes**,
 **9 secret nooks**, nearly twenty things CK simply *notices*, and a
@@ -56,8 +56,9 @@ no engine dependency. The whole game is React + a hand-rolled 2D tile
 renderer; gzipped the bundle is about 120 kB.
 
 Rooms are zoomed to fill a phone's play area top to bottom (between nine
-and eleven tiles across), the camera leads a little in the direction CK is
-facing, and footsteps sound like the ground they land on.
+and eleven tiles across), and a wide window shows at least nine rows. The camera leads
+a little in the direction CK is facing, and footsteps sound like the ground
+they land on.
 
 ## How it plays
 
@@ -109,7 +110,7 @@ facing, and footsteps sound like the ground they land on.
   pebble — or, for the scenery, give it a sniff.
 - **The buttons say what they'd do.** There is no tutorial screen; the
   controls teach themselves. Paw reads *Talk* in front of someone, *Read* in
-  front of a carving, *Open*, *Pull*, *Knock*, *Bat* or *Look* — and glows
+  front of a carving, *Nap* in one very particular place, *Open*, *Pull*, *Knock*, *Bat* or *Look* — and glows
   when there's something there CK hasn't had yet, with a small gold marker
   bobbing over it in the world. Hop steps back when there's nothing to hop.
   Dig warms up and pulses when the collar is locked on the soft ground right
@@ -130,6 +131,19 @@ facing, and footsteps sound like the ground they land on.
   A hit costs a heart and sends CK back to the last safe tile; losing every
   heart just sends CK to the room's entrance. Falling from the bridge lets
   it settle back.
+- **Words never cover the picture.** Talk happens down where your thumbs
+  already are, with the buttons waiting underneath it; narration sits under
+  the scene like a line in a picture book, and stops when CK leaves the room.
+- **What CK carries matters to people.** The magpie stops asking about a
+  bottlecap CK has already dug up. Dad recognises his own lost things, one by
+  one, and afterwards hints at the ones still out there.
+- **The ending is acted out.** Paw reads *Nap* at the Hollow. CK goes round
+  once and lies down, each keeper's bead lights in turn, and then CK dreams
+  the keepers' last mural: a small painted cat following a trail of shiny
+  things all the way home. They are the shinies *you* found, in the order you
+  found them, and the cat gets its colours back along the way (a tap wakes CK
+  early). CK wakes in its own bed with the hoard heaped beside it as Dad comes
+  in with the groceries.
 - **The journal has a map.** Every room CK has been to, laid out the way the
   journey goes down, with shinies and secret nooks found versus total in
   each — so going back somewhere is a decision, not a guess. Rooms not yet
@@ -201,8 +215,11 @@ src/
                            iris, area banners, squash-and-stretch, hit-stop and trot dust
     surround.ts            the region carrying on past a room's edge — canopy, bedrock — so a
                            tall phone never shows black bars around the play area
-    atmosphere.ts          light for lit rooms (cloud shadows, temple shafts, window light)
-                           and a region-tinted vignette
+    atmosphere.ts          light for lit rooms (cloud shadows, temple shafts, window light,
+                           the one beam in the Hollow) and a region-tinted vignette
+    stage.ts               stage directions: Dad walking to the door, CK circling before a nap.
+                           For the eye only, so a reload halfway through loses nothing
+    dream.ts               the last mural come to life, laid out from the shinies CK found
     echo.ts                the mew's answer: which tiles ring back, and the ring drawn over the dark
     draw.ts                camera, depth sorting, darkness and the Sunstone's light, and the
                            marker over whatever Paw would touch
@@ -289,4 +306,5 @@ end-to-end tests.
 - `npm run e2e` — at a phone viewport with the real on-screen buttons: the
   title screen, d-pad (including turn-before-walk), Dig and Hop, the journal, the whole prologue (Dad's goodbye, the
   vase's find card, the old note, out the door into the Meadow), and the
-  ending from a finished save.
+  ending from a finished save, and the nap: the
+  Hollow, the dream, and Dad coming in the door.

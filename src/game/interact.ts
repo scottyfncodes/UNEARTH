@@ -9,11 +9,14 @@ import { addClue, addItem, setFlag } from './inventory';
 import { dressingAt, entitiesAt, isDoorOpen, mapStateOf, resolvedTerrainAt } from './world';
 import { armTrapsAt, enterMap } from './movement';
 
-function pickLines(npc: NpcEntity, state: GameState): string[] {
-  for (const conditional of npc.flagLines ?? []) {
-    if (state.flags[conditional.flag]) return conditional.lines;
-  }
-  return npc.lines;
+/** What this NPC has to say right now: the first set of lines that applies, minus anything about things CK doesn't have. */
+export function pickLines(npc: NpcEntity, state: GameState): string[] {
+  const has = (id: string) => state.inventory.includes(id);
+  const set = npc.flagLines?.find((c) => (!c.flag || state.flags[c.flag]) && (!c.item || has(c.item)));
+  return (set?.lines ?? npc.lines).flatMap((line) => {
+    if (typeof line === 'string') return [line];
+    return (!line.has || has(line.has)) && (!line.lacks || !has(line.lacks)) ? [line.text] : [];
+  });
 }
 
 function startDialogue(state: GameState, npc: NpcEntity): { state: GameState; events: GameEvent[] } {

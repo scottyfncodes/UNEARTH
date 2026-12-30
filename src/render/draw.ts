@@ -5,7 +5,7 @@
  * screen-space flashes and fades.
  */
 import { drawEcho } from './echo';
-import type { GameMap, GameState, TrapEntity, Vec2 } from '@/game/types';
+import type { Direction, GameMap, GameState, TrapEntity, Vec2 } from '@/game/types';
 import { computeCollarReading } from '@/game/collar';
 import { mapStateOf, visibleEntities } from '@/game/world';
 import { rollerPosition, spikesUp } from '@/game/hazards';
@@ -15,12 +15,13 @@ import { TILE_SIZE } from './constants';
 import { PALETTES } from './palette';
 import { drawAnimatedTiles, renderTerrain } from './tiles';
 import { drawEntity } from './entities';
-import { drawCK, NAP_AFTER } from './ck';
+import { drawCK, drawNpc, NAP_AFTER } from './ck';
 import { blit } from './pixel';
 import { itemSprite } from './sprites';
 import { drawFxGround, drawFxWorld, drawIrisAndBanner, drawOverlays, drawParticles, fx, shakeOffset } from './fx';
 import { drawSurround } from './surround';
-import { drawRoomLight, drawVignette } from './atmosphere';
+import { drawHollowLight, drawKeeperGlints, drawRoomLight, drawVignette } from './atmosphere';
+import { stage } from './stage';
 import { pawAffordance } from '@/game/affordance';
 import { MAPS } from '@/content/maps';
 
@@ -30,6 +31,8 @@ export interface View {
   /** CK's interpolated position, in tiles. */
   pos: Vec2;
   walking: boolean;
+  /** Which way CK looks: its own facing, unless it is circling before a nap. */
+  facing: Direction;
   time: number;
   /** The game clock (ms) — the same one timed hazards run on. */
   clock: number;
@@ -42,6 +45,18 @@ export interface View {
   /** Size of the visible window (the canvas), in world pixels. */
   width: number;
   height: number;
+}
+
+/**
+ * How big one tile is on screen, in CSS pixels, for a play area this size. A
+ * room should fill a phone top to bottom where it can, while showing nine to
+ * eleven tiles across, so the art stays big and the camera still has
+ * somewhere to follow CK. A wide window shows more of the room instead of
+ * blowing it up: never fewer than nine rows, or the traps are off the edge.
+ */
+export function tileSizeFor(box: { width: number; height: number }, rows: number): number {
+  const acrossPhone = Math.min(box.width / 9, Math.max(box.width / 11, box.height / rows));
+  return Math.max(8, Math.min(acrossPhone, box.height / 9));
 }
 
 /**
@@ -152,13 +167,14 @@ function drawSunbeam(ctx: CanvasRenderingContext2D, map: GameMap, time: number):
   ctx.globalCompositeOperation = 'lighter';
   const g = ctx.createLinearGradient(0, 0, 0, base + T);
   g.addColorStop(0, 'rgba(255,225,140,0)');
-  g.addColorStop(1, `rgba(255,225,140,${0.28 * sway})`);
+  g.addColorStop(1, `rgba(255,214,130,${0.15 * sway})`);
   ctx.fillStyle = g;
   ctx.beginPath();
   ctx.moveTo(cx - T * 0.6, 0);
   ctx.lineTo(cx + T * 0.6, 0);
-  ctx.lineTo(cx + T * 1.3, base + T * 0.6);
-  ctx.lineTo(cx - T * 1.3, base + T * 0.6);
+  // It lands as a pool on the floor, not a line.
+  ctx.lineTo(cx + T * 1.35, base + T * 0.1);
+  ctx.ellipse(cx, base + T * 0.1, T * 1.35, T * 0.85, 0, 0, Math.PI);
   ctx.closePath();
   ctx.fill();
   ctx.globalCompositeOperation = 'source-over';
@@ -179,17 +195,34 @@ export function drawFrame(ctx: CanvasRenderingContext2D, map: GameMap, state: Ga
   ctx.drawImage(terrainFor(map, state), 0, 0);
   drawAnimatedTiles(ctx, map, view.time);
 
-  if (map.region === 'vault') drawSunbeam(ctx, map, view.time);
-
   drawTimedGround(ctx, map, state, view);
   drawFxGround(ctx);
 
   // Entities, solid dressing and CK, back to front.
   type Drawable = { y: number; draw: () => void };
-  const drawables: Drawable[] = visibleEntities(map, state).map(({ entity, pos }) => ({
-    y: pos.y,
-    draw: () => drawEntity(ctx, map, entity, pos.x, pos.y, state, view.time),
-  }));
+  const drawables: Drawable[] = visibleEntities(map, state)
+    .filter(({ entity }) => !stage.isHidden(entity.id))
+    .map(({ entity, pos }) => ({
+      // The Hollow is worn into the floor: whoever is lying in it is always on top.
+      y: entity.kind === 'decoration' && entity.spriteId === 'hollow' ? -1 : pos.y,
+      draw: () => drawEntity(ctx, map, entity, pos.x, pos.y, state, view.time),
+    }));
+  const walker = stage.walkerInfo();
+  if (walker) {
+    const { pos, sprite, alpha, bob } = walker;
+    drawables.push({
+      y: pos.y,
+      draw: () => {
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        ctx.beginPath();
+        ctx.ellipse(pos.x * T + T / 2, pos.y * T + T * 0.86, T * 0.34, T * 0.1, 0, 0, Math.PI * 2);
+        ctx.fill();
+        drawNpc(ctx, sprite, pos.x * T, pos.y * T - bob * T * 0.07, T, view.time);
+        ctx.globalAlpha = 1;
+      },
+    });
+  }
   for (const d of map.dressing) {
     if (!d.solid) continue;
     drawables.push({
@@ -234,7 +267,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, map: GameMap, state: Ga
     ctx.scale(sx, sy);
     ctx.translate(-footX, -footY);
     drawCK(ctx, view.pos.x * T, view.pos.y * T - lift, T, {
-      facing: state.player.facing,
+      facing: view.facing,
       walking: view.walking,
       time: view.time,
       holding: fx.isHolding(),
@@ -271,6 +304,11 @@ export function drawFrame(ctx: CanvasRenderingContext2D, map: GameMap, state: Ga
 
   drawSpikes(ctx, map, view);
   drawRoomLight(ctx, map, view.time);
+  if (map.region === 'vault') {
+    drawHollowLight(ctx, map, view);
+    drawSunbeam(ctx, map, view.time);
+    drawKeeperGlints(ctx, map, stage.napInfo()?.t ?? null);
+  }
   drawFocusMarker(ctx, state, view);
   drawBubble(ctx, view);
   drawFxWorld(ctx);
@@ -333,7 +371,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, map: GameMap, state: Ga
  * something".
  */
 function drawFocusMarker(ctx: CanvasRenderingContext2D, state: GameState, view: View): void {
-  if (view.hop > 0 || fx.isHolding() || fx.isDigging()) return;
+  if (view.hop > 0 || fx.isHolding() || fx.isDigging() || stage.napInfo() || stage.isAsleep()) return;
   const aff = pawAffordance(MAPS, state);
   if (!aff || aff.verb === 'Sniff') return;
   if (aff.at.x === state.player.pos.x && aff.at.y === state.player.pos.y) return;

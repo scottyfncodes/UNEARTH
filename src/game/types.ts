@@ -86,6 +86,9 @@ export interface ExitDef {
   fallMessage?: string;
 }
 
+/** A line, or one only said if CK has (or lacks) something: people notice what CK carries home. */
+export type NpcLine = string | { text: string; has?: string; lacks?: string };
+
 export interface NpcEntity {
   kind: 'npc';
   id: string;
@@ -93,9 +96,9 @@ export interface NpcEntity {
   name: string;
   /** Which pixel sprite the renderer draws — 'dad', 'tortoise', 'bat', 'crow'… */
   sprite: string;
-  lines: string[];
-  /** Checked top-to-bottom; first flag present in state wins over `lines`. */
-  flagLines?: { flag: string; lines: string[] }[];
+  lines: NpcLine[];
+  /** Checked top-to-bottom; the first set whose flag and item are both had wins over `lines`. */
+  flagLines?: { flag?: string; item?: string; lines: NpcLine[] }[];
   /** If set, this flag being true removes the NPC from the map entirely. */
   vanishesWhenFlag?: string;
   /** Set true the moment the currently-active line sequence is read to the end. */

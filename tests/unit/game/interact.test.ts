@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { attemptInteract } from '@/game/interact';
+import { attemptInteract, pickLines } from '@/game/interact';
+import { getItem, SHINY_IDS } from '@/content/items';
+import { MAPS } from '@/content/maps';
+import type { NpcEntity } from '@/game/types';
 import { CTX, baseState } from './fixtures';
 
 describe('attemptInteract', () => {
@@ -79,5 +82,50 @@ describe('attemptInteract', () => {
     const { state: next, events } = attemptInteract(CTX.maps, state);
     expect(next).toBe(state);
     expect(events).toEqual([]);
+  });
+});
+
+describe('people notice what CK has found', () => {
+  const magpie = (): NpcEntity => MAPS.meadow!.entities.find((e): e is NpcEntity => e.kind === 'npc' && e.sprite === 'magpie')!;
+  const dad = (): NpcEntity => MAPS.home!.entities.find((e): e is NpcEntity => e.id === 'npc_dad_home')!;
+
+  it('the magpie stops asking about a bottlecap CK is already carrying', () => {
+    const before = pickLines(magpie(), baseState());
+    const after = pickLines(magpie(), baseState({ inventory: ['shiny_bottlecap'] }));
+    expect(before.length).toBeGreaterThan(0);
+    expect(after).not.toEqual(before);
+  });
+
+  it('Dad recognises only the things CK really brought home', () => {
+    const none = pickLines(dad(), baseState());
+    const some = pickLines(dad(), baseState({ inventory: ['shiny_watch'] }));
+    const lots = pickLines(dad(), baseState({ inventory: ['shiny_watch', 'shiny_compass', 'shiny_tooth', 'keepers_bell'] }));
+    expect(some.length).toBe(none.length + 1);
+    expect(lots.length).toBe(none.length + 4);
+    expect(some.some((l) => l.includes('WATCH'))).toBe(true);
+    expect(none.some((l) => l.includes('WATCH'))).toBe(false);
+    expect(some.at(-1)).toMatch(/Did you miss me\?$/);
+  });
+
+  it('after the ending Dad has something new to say, and only hints at what is still out there', () => {
+    const flags = { gameComplete: true };
+    const missing = pickLines(dad(), baseState({ flags }));
+    const all = pickLines(dad(), baseState({ flags, inventory: [...SHINY_IDS] }));
+    expect(missing).not.toEqual(pickLines(dad(), baseState()));
+    expect(all.length).toBeGreaterThan(0);
+    expect(all.length).toBeLessThan(missing.length);
+  });
+
+  it('every condition names an item that exists', () => {
+    for (const map of Object.values(MAPS)) {
+      for (const e of map.entities) {
+        if (e.kind !== 'npc') continue;
+        for (const set of e.flagLines ?? []) if (set.item) expect(getItem(set.item), set.item).toBeDefined();
+        for (const line of [...e.lines, ...(e.flagLines ?? []).flatMap((s) => s.lines)]) {
+          if (typeof line === 'string') continue;
+          for (const id of [line.has, line.lacks]) if (id) expect(getItem(id), id).toBeDefined();
+        }
+      }
+    }
   });
 });

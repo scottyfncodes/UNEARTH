@@ -68,11 +68,28 @@ const home = buildMap({
       lines: [
         "CK! I'm home! Sorry, the line at the store was out the door.",
         'Were you asleep this whole time? You\'re covered in… is that moss? And bat fur?',
+        // Dad lost something nearly everywhere he went. What he recognises is what CK brought home.
+        { has: 'shiny_tooth', text: 'And what\'s all this round your bed? A spoon, a… CK. Whose TOOTH is this?' },
+        { has: 'shiny_compass', text: 'Hang on. That\'s my compass! I lost that at the old dig. I went back for it three times.' },
+        { has: 'shiny_watch', text: 'And that\'s my WATCH. I dropped that in the… no. No, that\'s not possible. That was a very long way down.' },
         "Wait. Why is my old note out? I wrote that twenty years ago, on my Hollow expedition. Before you were even born!",
         'Never did get into that vault. The last passage was too small for a person, would you believe it.',
+        { has: 'keepers_bell', text: 'Funny little bell you\'ve got on. Is it… CK, is that bell purring?' },
         'Anyway! I got you the fancy fish. Twenty minutes, tops. Did you miss me?',
       ],
       onCompleteFlag: 'gameComplete',
+      flagLines: [
+        {
+          flag: 'gameComplete',
+          lines: [
+            'Off out again? Go on, then. Twenty minutes!',
+            { lacks: 'shiny_compass', text: 'If you pass my old dig site: I left a compass there, by the leaning stone. Sunrise side. Not that you\'d know what a compass is.' },
+            { lacks: 'shiny_star', text: 'You know, there was a star on a pillar down there, right out over the drop. I never had the nerve.' },
+            { lacks: 'shiny_tuningfork', text: 'I turned back once, in a room so dark it ate my lamp. I\'ve always wondered what was on the other side.' },
+            '…Take your time, CK.',
+          ],
+        },
+      ],
     },
     {
       kind: 'decoration',
@@ -116,7 +133,9 @@ const home = buildMap({
     },
     { kind: 'decoration', id: 'deco_rug', pos: { x: 7, y: 5 }, spriteId: 'rug', walkable: true, line: 'A good rug. Excellent for scratching. Strictly forbidden.' },
     { kind: 'decoration', id: 'deco_bowl', pos: { x: 12, y: 7 }, spriteId: 'bowl', line: "CK's food bowl. Empty. This is, frankly, a crime." },
-    { kind: 'decoration', id: 'deco_bed', pos: { x: 13, y: 8 }, spriteId: 'catBed', line: "CK's bed. Warm. Tempting. But there is a mystery afoot." },
+    { kind: 'decoration', id: 'deco_bed', pos: { x: 12, y: 8 }, spriteId: 'catBed', line: "CK's bed. Warm. Tempting. But there is a mystery afoot." },
+    // Everything CK carried home, heaped by the bed: drawn from what CK actually found.
+    { kind: 'decoration', id: 'deco_hoard', pos: { x: 13, y: 8 }, spriteId: 'hoard', walkable: true, requiresFlag: 'napTaken', line: "CK's corner. This is where the good stuff goes. Dad has been told not to tidy it." },
     { kind: 'decoration', id: 'deco_plant', pos: { x: 1, y: 9 }, spriteId: 'plant', line: 'A houseplant with several suspicious bite marks.' },
     { kind: 'item', id: 'item_thimble', pos: { x: 14, y: 1 }, itemId: 'shiny_thimble' },
   ],
@@ -213,6 +232,16 @@ const meadow = buildMap({
         'I buried my BEST bottlecap. By the old stump, up north-east. Guard it with my life. Forgot which side.',
         'That collar of yours ticks faster when you\'re close. But it only rings CLEAR when you\'re facing the thing. Turn round! Listen!',
         'Molehills? Ha! Molehills are just moles. Everybody digs the molehills.',
+      ],
+      flagLines: [
+        {
+          item: 'shiny_bottlecap',
+          lines: [
+            'SHINY! You got a… wait. Crinkly edges. Smells of stump. That is MY BEST BOTTLECAP!',
+            '…Which side was it? No! Don\'t tell me. I\'ll only forget again.',
+            'Pff. Keep it. Finders\' honour. But a shiny\'s no good in a pocket. It\'s got to go HOME, see? In a heap. Where you can sit by it.',
+          ],
+        },
       ],
     },
     { kind: 'decoration', id: 'deco_stone', pos: { x: 5, y: 3 }, spriteId: 'stone', clueId: 'clue_worn_stone', line: 'A flat stone, worn smooth.' },
@@ -1122,9 +1151,9 @@ const vault = buildMap({
     '.M............M.',
     '................',
     '................',
-    '...p............',
     '................',
-    '...L......p.....',
+    '................',
+    '..........p.....',
     '.C............C.',
     '................',
   ],
@@ -1132,6 +1161,13 @@ const vault = buildMap({
     { kind: 'decoration', id: 'deco_mural_l', pos: { x: 1, y: 5 }, spriteId: 'catMural', clueId: 'clue_keepers_1', line: 'A mural of cats.' },
     { kind: 'decoration', id: 'deco_mural_r', pos: { x: 14, y: 5 }, spriteId: 'catMural', clueId: 'clue_keepers_2', line: 'The final mural.' },
     { kind: 'item', id: 'item_bell', pos: { x: 7, y: 3 }, itemId: 'keepers_bell' },
+    // The keepers, asleep in a ring round the one place nobody has taken.
+    { kind: 'decoration', id: 'deco_keeper_1', pos: { x: 5, y: 5 }, spriteId: 'keeper', line: 'A stone cat, curled up, fast asleep. Tucked under its chin: a bronze bead. Somebody\'s favourite.' },
+    { kind: 'decoration', id: 'deco_keeper_2', pos: { x: 9, y: 5 }, spriteId: 'keeperL', line: 'A stone cat, asleep with one ear up. Listening for something. Fish, probably.' },
+    { kind: 'decoration', id: 'deco_keeper_3', pos: { x: 4, y: 7 }, spriteId: 'keeper', line: 'A very old stone cat. The floor around it is worn smooth, the way a windowsill gets.' },
+    { kind: 'decoration', id: 'deco_keeper_4', pos: { x: 10, y: 7 }, spriteId: 'keeperL', line: 'A stone cat with a river pebble between its paws. Worth nothing at all to anybody else.' },
+    { kind: 'decoration', id: 'deco_keeper_5', pos: { x: 5, y: 9 }, spriteId: 'keeper', line: 'A stone cat, nose under its tail. They are all facing the middle. They have all left the middle empty.' },
+    { kind: 'decoration', id: 'deco_keeper_6', pos: { x: 9, y: 9 }, spriteId: 'keeperL', line: 'A stone kitten. Somebody took the trouble to carve it a blanket.' },
     {
       kind: 'decoration',
       id: 'deco_hollow',
