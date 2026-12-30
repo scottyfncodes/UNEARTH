@@ -266,6 +266,27 @@ export function itemSprite(sprite: string): HTMLCanvasElement {
 
 // ── props ─────────────────────────────────────────────────────────────────
 
+const KEEPER_PAL = { k: '#4a3f30', s: '#a89c84', S: '#c9bda2', d: '#7d715b', b: '#d39a4a' };
+/** One of the keepers: a cat in worn stone, curled round something it liked. */
+const KEEPER = [
+  '................',
+  '................',
+  '................',
+  '.........k...k..',
+  '........kSk.kSk.',
+  '....kkkkkSSkSSk.',
+  '..kkSSSSkSSSSSk.',
+  '.kSSSsssksddsdk.',
+  '.kSssssdkssssdk.',
+  'kSsssssdksssksk.',
+  'kssssssddkkkbkd.',
+  'kssssssssddbbbk.',
+  'kdssddddddddddk.',
+  '.kddkkkkkkkkddk.',
+  '..kkk......kkk..',
+  '................',
+];
+
 const PROP_ART: Record<string, (p: Painter, alt: boolean) => void> = {
   bookshelf: (p, knocked) => {
     p.rect(1, 1, 14, 15, WOOD_D);
@@ -465,15 +486,36 @@ const PROP_ART: Record<string, (p: Painter, alt: boolean) => void> = {
     }
     eared(p, 8, 8, GOLD_D);
   },
-  hollow: (p) => {
-    p.disc(8, 9, 7, '#8a6a3a');
-    p.disc(8, 9, 6, '#6a4a24');
-    p.disc(8, 9.5, 5, '#4a3218');
-    p.rect(4, 3, 2, 3, '#6a4a24');
-    p.rect(10, 3, 2, 3, '#6a4a24');
-    p.px(6, 7, '#d0a860');
-  },
+  keeper: (p) => p.rows(KEEPER, KEEPER_PAL),
+  keeperL: (p) => p.rows(KEEPER.map((row) => [...row].reverse().join('')), KEEPER_PAL),
 };
+
+/** The Hollow: a shallow dip worn by a great many naps, 24 art pixels across, ears and all. */
+export function hollowSprite(): HTMLCanvasElement {
+  return baked(
+    'hollow',
+    (p) => {
+      // Worn rim, then the slope, then the smooth warm bottom.
+      for (const [grow, color] of [[1, '#6b4b24'], [0, '#7d5a2e']] as const) {
+        p.disc(12, 13.5, 9.5 + grow, color);
+        for (const ex of [4, 16]) {
+          p.rect(ex - grow, 2 - grow, 3 + grow * 2, 6, color);
+          p.rect(ex + (ex < 12 ? 1 : -1), 3 - grow, 4, 6, color);
+        }
+      }
+      p.disc(12, 14, 8, '#8f6a38');
+      p.disc(12, 14.6, 6.4, '#a27b45');
+      p.disc(12, 15.4, 4.4, '#b38b52');
+      // The far lip catches the beam.
+      for (let x = 6; x < 18; x++) {
+        const dy = Math.round(Math.sqrt(Math.max(0, 90 - (x - 11.5) ** 2)));
+        p.px(x, 13 + dy, '#d9b878');
+      }
+    },
+    24,
+    24,
+  );
+}
 
 export function propSprite(spriteId: string, alt = false): HTMLCanvasElement {
   return baked(`prop:${spriteId}:${alt ? 1 : 0}`, (p) => {

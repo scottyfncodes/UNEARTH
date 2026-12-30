@@ -19,7 +19,7 @@ import { jumpLanding } from './movement';
 import { computeCollarReading } from './collar';
 import { canMew } from './interact';
 
-export type PawVerb = 'Talk' | 'Open' | 'Pull' | 'Read' | 'Look' | 'Bat' | 'Knock' | 'Sniff' | 'Mew';
+export type PawVerb = 'Talk' | 'Open' | 'Pull' | 'Read' | 'Look' | 'Bat' | 'Knock' | 'Nap' | 'Sniff' | 'Mew';
 
 export interface PawAffordance {
   verb: PawVerb;
@@ -34,7 +34,7 @@ export interface PawAffordance {
 
 function decorationVerb(deco: Extract<Entity, { kind: 'decoration' }>): PawVerb {
   if (deco.kick) return 'Bat';
-  if (deco.givesItem || deco.warpTo) return 'Knock';
+  if (deco.givesItem) return 'Knock';
   if (deco.clueId) return 'Read';
   return 'Look';
 }
@@ -71,7 +71,8 @@ export function pawAffordance(maps: MapRegistry, state: GameState): PawAffordanc
     const oneShot = !!(deco.givesItem || deco.setsFlag || deco.warpTo);
     const used = !!mapState.usedDecorations[deco.id];
     const fresh = deco.kick ? true : oneShot ? !used : !!deco.clueId && !state.clues.includes(deco.clueId);
-    return { verb: decorationVerb(deco), at, fresh };
+    // The Hollow is only for lying down in once; after that it's a place to look at, fondly.
+    return { verb: deco.warpTo && !used ? 'Nap' : decorationVerb(deco), at, fresh };
   }
   if (canMew(map, state)) return { verb: 'Mew', at: state.player.pos, fresh: false };
   if (dressingAt(map, ahead)) return { verb: 'Sniff', at: ahead, fresh: false };

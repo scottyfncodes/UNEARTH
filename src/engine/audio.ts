@@ -353,6 +353,11 @@ class AudioEngine {
     this.tone(140, 0.1, 'square', 0.14);
     this.tone(120, 0.12, 'square', 0.12, (this.ctx?.currentTime ?? 0) + 0.1);
   }
+  /** The front door closing behind somebody. */
+  doorShut(): void {
+    this.noise(0.16, 0.2, 320);
+    this.tone(82, 0.16, 'triangle', 0.16, 0, this.sfx, 55);
+  }
   dart(): void {
     this.tone(1800, 0.12, 'sawtooth', 0.08, 0, this.sfx, 300);
   }
@@ -406,6 +411,28 @@ class AudioEngine {
   purr(seconds = 1.2): void {
     this.tone(46, seconds, 'sawtooth', 0.035);
     this.tone(92, seconds, 'triangle', 0.025);
+  }
+
+  /**
+   * CK settling into the Hollow: the score steps back for one long purr, and
+   * each sleeping keeper answers with a single soft note, all the way round.
+   */
+  nap(firstAt: number, gap: number, seconds: number): void {
+    if (!this.ctx) return;
+    this.duckFor(seconds);
+    const t = this.ctx.currentTime;
+    this.tone(46, seconds - firstAt, 'sawtooth', 0.035, t + firstAt - 0.4);
+    this.tone(92, seconds - firstAt, 'triangle', 0.025, t + firstAt - 0.4);
+    [65, 72, 76, 79, 81, 84].forEach((n, i) => this.tone(midi(n), 1.8, 'sine', 0.11, t + firstAt + i * gap));
+  }
+  /** One shiny on the dream's trail: a step up a little tune in the Hollow's own key. */
+  dreamNote(i: number): void {
+    const scale = [0, 2, 4, 7, 9];
+    const climb = [0, 1, 2, 3, 4, 3, 5, 4, 6, 5, 7, 6, 8, 7, 9, 8, 10];
+    const d = climb[i % climb.length]!;
+    const note = 65 + scale[d % 5]! + 12 * Math.floor(d / 5);
+    this.tone(midi(note), 0.9, 'triangle', 0.14);
+    this.tone(midi(note + 12), 0.5, 'sine', 0.05);
   }
 
   // ── the collar ──────────────────────────────────────────────────────────

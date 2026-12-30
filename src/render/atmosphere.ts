@@ -5,8 +5,9 @@
  * morning coming in through the windows at home — plus a vignette tinted
  * to the region, so each area has its own air.
  */
-import type { GameMap } from '@/game/types';
+import type { GameMap, Vec2 } from '@/game/types';
 import { TILE_SIZE } from './constants';
+import { KEEPER_GAP, KEEPERS_FROM } from './stage';
 
 const T = TILE_SIZE;
 
@@ -108,4 +109,85 @@ export function drawVignette(ctx: CanvasRenderingContext2D, map: GameMap, w: num
   g.addColorStop(1, `rgba(${TINT[map.region]},${map.dark ? 0.3 : 0.42})`);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
+}
+
+// ── the Hollow ────────────────────────────────────────────────────────────
+
+let shade: HTMLCanvasElement | null = null;
+
+function hollowOf(map: GameMap): Vec2 | null {
+  return map.entities.find((e) => e.kind === 'decoration' && e.spriteId === 'hollow')?.pos ?? null;
+}
+
+/**
+ * The keepers left one light on. Everything in the room falls away from the
+ * beam, except a little warmth round CK, and round the walls they painted.
+ */
+export function drawHollowLight(ctx: CanvasRenderingContext2D, map: GameMap, view: { pos: Vec2; camera: Vec2; width: number; height: number; time: number }): void {
+  const hollow = hollowOf(map);
+  if (!hollow) return;
+  shade ??= document.createElement('canvas');
+  if (shade.width !== view.width || shade.height !== view.height) {
+    shade.width = view.width;
+    shade.height = view.height;
+  }
+  const s = shade.getContext('2d')!;
+  s.globalCompositeOperation = 'source-over';
+  s.clearRect(0, 0, view.width, view.height);
+  s.fillStyle = 'rgba(24,11,6,0.74)';
+  s.fillRect(0, 0, view.width, view.height);
+  s.globalCompositeOperation = 'destination-out';
+  const light = (at: Vec2, radius: number, strength: number) => {
+    const x = at.x * T + T / 2 - view.camera.x;
+    const y = at.y * T + T / 2 - view.camera.y;
+    const r = radius * T;
+    const g = s.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(0,0,0,${strength})`);
+    g.addColorStop(0.45, `rgba(0,0,0,${strength * 0.62})`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    s.fillStyle = g;
+    s.fillRect(x - r, y - r, r * 2, r * 2);
+  };
+  light(hollow, 5 + Math.sin(view.time * 0.5) * 0.12, 1);
+  light(view.pos, 2.4, 0.8);
+  for (const e of map.entities) if (e.kind === 'decoration' && e.spriteId === 'catMural') light(e.pos, 1.7, 0.7);
+  ctx.drawImage(shade, view.camera.x, view.camera.y);
+}
+
+/** The keepers in the order they answer: clockwise round the Hollow, starting at the top left. */
+export function keeperRing(map: GameMap): { pos: Vec2; mirrored: boolean }[] {
+  const mid = hollowOf(map);
+  if (!mid) return [];
+  const turn = (p: Vec2) => (Math.atan2(p.y - mid.y, p.x - mid.x) + Math.PI * 2 + Math.PI / 2 + 0.95) % (Math.PI * 2);
+  return map.entities
+    .flatMap((e) => (e.kind === 'decoration' && e.spriteId.startsWith('keeper') ? [{ pos: e.pos, mirrored: e.spriteId === 'keeperL' }] : []))
+    .sort((a, b) => turn(a.pos) - turn(b.pos));
+}
+
+const BEADS = ['#f2c14e', '#7fd0c4', '#f08a6a', '#b9d873', '#e9a6d0', '#9cc3f5'];
+
+/** While CK sleeps, what each keeper is curled round lights up, one after another. */
+export function drawKeeperGlints(ctx: CanvasRenderingContext2D, map: GameMap, napTime: number | null): void {
+  if (napTime === null) return;
+  keeperRing(map).forEach(({ pos, mirrored }, i) => {
+    const t = napTime - KEEPERS_FROM - i * KEEPER_GAP;
+    if (t < 0) return;
+    const x = pos.x * T + (mirrored ? 3 : 12) * (T / 16) + 1;
+    const y = pos.y * T + 11 * (T / 16) + 1;
+    const flare = Math.max(0, 1 - t / 0.6);
+    ctx.globalCompositeOperation = 'lighter';
+    const r = T * (0.55 + flare * 0.7);
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, BEADS[i % BEADS.length]!);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalAlpha = Math.min(1, t * 6) * (0.5 + flare * 0.4);
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = BEADS[i % BEADS.length]!;
+    ctx.fillRect(x - 3, y - 3, 6, 6);
+    ctx.fillStyle = '#fffbe8';
+    ctx.fillRect(x - 1, y - 3, 2, 2);
+  });
 }

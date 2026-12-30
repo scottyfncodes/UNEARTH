@@ -166,3 +166,47 @@ test('in the Hush, Paw becomes Mew, and the dark answers', async ({ page }) => {
   await page.waitForTimeout(800);
   expect(errors).toEqual([]);
 });
+
+test('the nap in the Hollow plays out: CK lies down, dreams, and Dad comes in the door', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'unearth.save.v2',
+      JSON.stringify({
+        mapId: 'vault',
+        player: { pos: { x: 7, y: 6 }, facing: 'down' },
+        hearts: 3,
+        maxHearts: 3,
+        inventory: ['idol_sunstone', 'shiny_button', 'shiny_watch'],
+        clues: [],
+        flags: { dadLeft: true, foundOldNote: true, tookSunstone: true },
+        mapStates: {},
+      }),
+    );
+  });
+  await page.goto('/?debug=1');
+  await page.getByRole('button', { name: 'Keep digging' }).click();
+  const paw = page.getByRole('button', { name: 'Interact', exact: true });
+  await expect(paw).toHaveText('Nap');
+  await press(page, 'Interact');
+
+  // CK is still in the Hollow while it settles; nothing can hurry it along or walk it off.
+  await expect(page.getByText('Just for a minute…')).toBeVisible();
+  await press(page, 'Move up');
+  await press(page, 'Interact');
+  expect(await page.evaluate(() => (window as any).__unearth.state().mapId)).toBe('vault');
+
+  // The dream covers the picture, and a tap wakes CK up at home.
+  await expect(page.getByTestId('dream')).toBeVisible();
+  await page.waitForTimeout(800);
+  await page.getByTestId('dream').dispatchEvent('click');
+  await expect(page.getByTestId('dream')).toHaveCount(0);
+
+  // Dad walks over, and only then is there somebody to talk to.
+  await expect(page.locator('.game-root--scene')).toHaveCount(0);
+  await expect(paw).toHaveText('Talk');
+  await press(page, 'Interact');
+  await expect(page.getByTestId('dialogue')).toBeVisible();
+  expect(errors).toEqual([]);
+});

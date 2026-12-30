@@ -11,17 +11,21 @@
  * Dig: a real dig takes a moment — scoops of dirt, a hole opening — and
  * only then does the ground give up whatever it was hiding. Hop: a short
  * arc two tiles forward. Both briefly lock movement so a hop can't be
- * steered mid-air and a dig can't be walked away from.
+ * steered mid-air and a dig can't be walked away from. The nap in the
+ * Hollow works the same way: CK lies down first, and the story moves after.
  */
 import { dispatch, game } from '@/core/game';
-import { isBlocking } from '@/core/ui';
+import { isBlocking, say, setScene, ui } from '@/core/ui';
+import { pawAffordance } from '@/game/affordance';
 import { checkDig } from '@/game/dig';
 import { MAPS } from '@/content/maps';
-import { step, type Direction } from '@/game/types';
+import { step, type Direction, type Vec2 } from '@/game/types';
+import { entitiesAt } from '@/game/world';
 import { audio } from '@/engine/audio';
 import { haptics } from '@/engine/haptics';
 import { fx } from '@/render/fx';
 import { PALETTES } from '@/render/palette';
+import { KEEPER_GAP, KEEPERS_FROM, NAP_CIRCLE, NAP_SECONDS, stage } from '@/render/stage';
 import { createEngineContext } from '@/content/initialState';
 import { continueDialogue } from './typewriter';
 
@@ -42,7 +46,7 @@ function now(): number {
 }
 
 export function isBusy(): boolean {
-  return now() < busyUntil;
+  return ui.get().scene || now() < busyUntil;
 }
 
 function canAct(): boolean {
@@ -91,8 +95,26 @@ export function releaseDirection(dir?: Direction): void {
 
 export function pressInteract(): void {
   if (isBlocking() || isBusy()) return;
-  if (game.get().dialogue) return continueDialogue();
+  const s = game.get();
+  if (s.dialogue) return continueDialogue();
+  const paw = pawAffordance(ctx.maps, s);
+  if (paw?.verb === 'Nap') return takeNap(paw.at);
   dispatch({ type: 'interact' });
+}
+
+/** Round once, round twice, down. Only then does the world move on. */
+function takeNap(at: Vec2): void {
+  const spot = entitiesAt(ctx.maps[game.get().mapId]!, game.get(), at).find((e) => e.kind === 'decoration');
+  releaseDirection();
+  setScene(true);
+  stage.startNap(at);
+  audio.nap(KEEPERS_FROM, KEEPER_GAP, NAP_SECONDS);
+  if (spot?.line) say(spot.line, NAP_SECONDS * 1000);
+  setTimeout(() => {
+    audio.yawn();
+    fx.squash(1.16, 0.84, 0.3);
+  }, NAP_CIRCLE * 1000);
+  setTimeout(() => dispatch({ type: 'interact' }), NAP_SECONDS * 1000);
 }
 
 export function pressDig(): void {

@@ -1,6 +1,6 @@
 /**
  * The modal and semi-modal overlays: the find card ("Ooh, shiny!"), the note
- * card (reading a clue), the chapter title, and the story interlude.
+ * card (reading a clue) and the chapter title.
  */
 import { useSyncExternalStore } from 'react';
 import { dismissCard, ui } from '@/core/ui';
@@ -9,7 +9,7 @@ import { getClue } from '@/content/clues';
 import { audio } from '@/engine/audio';
 import { ItemIcon } from './Sprite';
 
-function useUi() {
+export function useUi() {
   return useSyncExternalStore(
     (l) => ui.subscribe(l),
     () => ui.get(),
@@ -74,16 +74,6 @@ export function ChapterCard() {
       <div className="chapter-card__number">{state.chapter.number}</div>
       <div className="chapter-card__rule" />
       <div className="chapter-card__title">{state.chapter.title}</div>
-    </div>
-  );
-}
-
-export function Interlude() {
-  const state = useUi();
-  if (!state.interlude) return null;
-  return (
-    <div className="interlude">
-      <p>{state.interlude}</p>
     </div>
   );
 }

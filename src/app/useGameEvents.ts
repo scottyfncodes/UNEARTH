@@ -1,11 +1,11 @@
 /**
  * Turns semantic game events into everything a player actually notices: a
- * sound, a buzz, particles, the held-up find, a card, a toast, a chapter
+ * sound, a buzz, particles, the held-up find, a card, a caption, a chapter
  * title. Keeps the pure engine free of all of it.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect } from 'react';
 import { game, onGameEvent } from '@/core/game';
-import { pushCard, showChapter, showInterlude } from '@/core/ui';
+import { hushCaption, pushCard, say as show, setScene, showChapter, showDream } from '@/core/ui';
 import type { GameEvent } from '@/game/types';
 import { step } from '@/game/types';
 import { audio } from '@/engine/audio';
@@ -15,9 +15,13 @@ import { MAPS } from '@/content/maps';
 import { fx } from '@/render/fx';
 import { PALETTES } from '@/render/palette';
 import { startHop } from '@/render/motion';
+import { stage } from '@/render/stage';
 import { HOP_MS, lockFor } from './controls';
 import { startEcho } from '@/render/echo';
 import { ECHO_FLAG } from '@/game/interact';
+
+/** How long CK's answer has the room to itself before the ending comes up. */
+export const CREDITS_AFTER_MS = 2600;
 
 const JUST_DIRT = ['Just dirt.', 'Dirt. Very nice dirt. Still just dirt.', 'Nothing but earth and one surprised worm.', 'Just dirt. The collar was quiet here, to be fair.'];
 const MISSES = [
@@ -57,17 +61,65 @@ function findHeadline(itemId: string): { headline: string; detail?: string } {
   }
 }
 
-export function useGameEvents(): string | null {
-  const [toast, setToast] = useState<string | null>(null);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+/** Dad heads out for a bit. Two steps, a door, and it's just CK and the quiet. */
+function dadLeaves(): void {
+  audio.doorOpen();
+  stage.walk({
+    sprite: 'dad',
+    path: [
+      { x: 7, y: 9 },
+      { x: 7, y: 10 },
+      { x: 7, y: 11 },
+    ],
+    secondsPerTile: 0.5,
+    leaves: true,
+    onStep: () => audio.step('home'),
+    onArrive: () => {
+      audio.doorShut();
+      setTimeout(() => fx.bubble('…', 1.8), 500);
+    },
+  });
+}
 
+/** Up the hall and over to the bed. */
+const DAD_COMES_IN = [
+  { x: 7, y: 10 },
+  { x: 7, y: 9 },
+  { x: 8, y: 9 },
+  { x: 9, y: 9 },
+  { x: 10, y: 9 },
+  { x: 11, y: 9 },
+  { x: 11, y: 8 },
+];
+
+/** CK dreams the trail home, and is asleep in its own bed when the door goes. */
+async function dreamHome(): Promise<void> {
+  const found = game.get().inventory.filter((id) => SHINY_IDS.includes(id));
+  const wait = 1.4;
+  stage.setAsleep(true);
+  // Waiting in the wings already, so nobody is standing by the bed when the dream lifts.
+  stage.walk({
+    sprite: 'dadGroceries',
+    hides: 'npc_dad_home',
+    path: DAD_COMES_IN,
+    delay: wait,
+    secondsPerTile: 0.32,
+    onStep: () => audio.step('home'),
+    onArrive: () => {
+      stage.setAsleep(false);
+      setScene(false);
+      fx.bubble('!', 1);
+      fx.squash(0.9, 1.14, 0.2);
+      audio.mrrp();
+    },
+  });
+  await showDream(found);
+  audio.music('home');
+  setTimeout(() => audio.doorOpen(), (wait - 0.25) * 1000);
+}
+
+export function useGameEvents(): void {
   useEffect(() => {
-    const show = (text: string, ms = 2800) => {
-      setToast(text);
-      if (timerRef.current) clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(() => setToast(null), ms);
-    };
-
     const ahead = () => {
       const s = game.get();
       return step(s.player.pos, s.player.facing);
@@ -97,6 +149,8 @@ export function useGameEvents(): string | null {
           haptics.tap();
           break;
         case 'transition': {
+          hushCaption();
+          stage.clear();
           fx.iris();
           const map = MAPS[event.toMap]!;
           audio.music(map.region);
@@ -113,9 +167,9 @@ export function useGameEvents(): string | null {
           break;
         }
         case 'warp': {
-          fx.iris();
-          audio.music(MAPS[event.toMap]!.region);
-          void showInterlude('Some time later…', 3400);
+          hushCaption();
+          stage.clear();
+          void dreamHome();
           break;
         }
         case 'dig-empty':
@@ -321,6 +375,15 @@ export function useGameEvents(): string | null {
         case 'talk-end':
           if (event.flag === ECHO_FLAG) {
             show('CK has a new trick: Mew. Somewhere dark, Paw at nothing and listen to what comes back.', 6000);
+          } else if (event.flag === 'dadLeft') {
+            dadLeaves();
+          } else if (event.flag === 'gameComplete') {
+            // "Did you miss me?" CK has only the one answer.
+            setScene(true);
+            setTimeout(() => setScene(false), CREDITS_AFTER_MS + 1200);
+            fx.bubble('♥', 2.2);
+            fx.hearts(game.get().player.pos);
+            audio.purr(2.2);
           }
           break;
         case 'echo': {
@@ -346,6 +409,4 @@ export function useGameEvents(): string | null {
 
     return onGameEvent(handle);
   }, []);
-
-  return toast;
 }
