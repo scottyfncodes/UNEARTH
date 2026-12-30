@@ -9,7 +9,7 @@ import { GameCanvas } from './GameCanvas';
 import { Hud } from './Hud';
 import { TouchControls } from './TouchControls';
 import { DialogueBox } from './DialogueBox';
-import { Caption } from './Caption';
+import { Toast } from './Toast';
 import { Journal } from './Journal';
 import { TitleScreen } from './TitleScreen';
 import { Ending } from './Ending';
@@ -84,7 +84,7 @@ export function App() {
       </div>
       <Hud onOpenJournal={() => setJournalOpen(true)} />
       <TouchControls />
-      {!state.dialogue && <Caption />}
+      {!state.dialogue && <Toast />}
       <DialogueBox />
       <ChapterCard />
       <CardOverlay />

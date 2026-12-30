@@ -1,0 +1,7 @@
+{
+  "public/icons/*.png": {
+    "license": "LicenseRef-Project-Owned",
+    "first_party": true,
+    "source": "Drawn by scripts/make-icons.mjs from CK's own sprite in src/render/ck.ts"
+  }
+}

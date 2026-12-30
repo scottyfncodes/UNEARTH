@@ -520,8 +520,8 @@ button.confirm--armed {
   font-variant-numeric: tabular-nums;
 }
 
-/* ── caption / dialogue ─────────────────────────────────────────────────── */
-.caption {
+/* ── toast / dialogue ─────────────────────────────────────────────────── */
+.toast {
   position: absolute;
   left: 18px;
   right: 18px;
@@ -534,7 +534,7 @@ button.confirm--armed {
   z-index: 5;
 }
 
-.caption p {
+.toast p {
   max-width: 560px;
   margin: 0;
   padding-top: 7px;
@@ -547,7 +547,7 @@ button.confirm--armed {
   animation: fade 0.25s ease both;
 }
 
-.caption .caption__long {
+.toast .toast__long {
   font-size: 13px;
 }
 
