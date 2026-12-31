@@ -4,7 +4,7 @@
  * title. Keeps the pure engine free of all of it.
  */
 import { useEffect } from 'react';
-import { game, onGameEvent } from '@/core/game';
+import { dispatch, game, onGameEvent } from '@/core/game';
 import { hushCaption, pushCard, say as show, setScene, showChapter, showDream } from '@/core/ui';
 import type { GameEvent } from '@/game/types';
 import { step } from '@/game/types';
@@ -15,13 +15,14 @@ import { MAPS } from '@/content/maps';
 import { fx } from '@/render/fx';
 import { PALETTES } from '@/render/palette';
 import { startHop } from '@/render/motion';
+import { DAD_SPOT, REUNION } from '@/render/reunion';
 import { stage } from '@/render/stage';
 import { HOP_MS, lockFor } from './controls';
 import { startEcho } from '@/render/echo';
 import { ECHO_FLAG } from '@/game/interact';
 
 /** How long CK's answer has the room to itself before the ending comes up. */
-export const CREDITS_AFTER_MS = 2600;
+export const CREDITS_AFTER_MS = 3000;
 
 const JUST_DIRT = ['Just dirt.', 'Dirt. Very nice dirt. Still just dirt.', 'Nothing but earth and one surprised worm.', 'Just dirt. The collar was quiet here, to be fair.'];
 const MISSES = [
@@ -64,6 +65,8 @@ function findHeadline(itemId: string): { headline: string; detail?: string } {
 /** Dad heads out for a bit. Two steps, a door, and it's just CK and the quiet. */
 function dadLeaves(): void {
   audio.doorOpen();
+  // The same tune CK will know him by, coming back.
+  audio.whistle(1, 0.7);
   stage.walk({
     sprite: 'dad',
     path: [
@@ -81,41 +84,54 @@ function dadLeaves(): void {
   });
 }
 
-/** Up the hall and over to the bed. */
-const DAD_COMES_IN = [
-  { x: 7, y: 10 },
-  { x: 7, y: 9 },
-  { x: 8, y: 9 },
-  { x: 9, y: 9 },
-  { x: 10, y: 9 },
-  { x: 11, y: 9 },
-  { x: 11, y: 8 },
-];
-
-/** CK dreams the trail home, and is asleep in its own bed when the door goes. */
-async function dreamHome(): Promise<void> {
-  const found = game.get().inventory.filter((id) => SHINY_IDS.includes(id));
-  const wait = 1.4;
-  stage.setAsleep(true);
-  // Waiting in the wings already, so nobody is standing by the bed when the dream lifts.
-  stage.walk({
-    sprite: 'dadGroceries',
-    hides: 'npc_dad_home',
-    path: DAD_COMES_IN,
-    delay: wait,
-    secondsPerTile: 0.32,
-    onStep: () => audio.step('home'),
-    onArrive: () => {
-      stage.setAsleep(false);
-      setScene(false);
-      fx.bubble('!', 1);
-      fx.squash(0.9, 1.14, 0.2);
-      audio.mrrp();
+/**
+ * CK in its own bed, a whistle outside, and then the front door. Nobody says
+ * a word until it has all been said.
+ */
+function reunite(): void {
+  setScene(true);
+  const steps = (gaps: number[]) => gaps.forEach((ms) => setTimeout(() => audio.step('home'), ms));
+  stage.startReunion({
+    whistle: () => audio.whistle(0.5),
+    door: () => {
+      audio.keys();
+      setTimeout(() => audio.doorOpen(), 160);
     },
+    enter: () => steps([120, 400, 680]),
+    rise: () => audio.mrrp(),
+    run: () => steps([0, 110, 220, 330, 440, 550]),
+    contact: () => {
+      audio.embrace();
+      haptics.reveal();
+      fx.dust({ x: DAD_SPOT.x, y: DAD_SPOT.y + 0.3 });
+      // The house has its tune back.
+      audio.music('home');
+    },
+    circle: () => audio.mrrp(),
+    lie: () => audio.purr(REUNION.speak - REUNION.lie + 1),
+    speak: () => dispatch({ type: 'interact' }),
   });
-  await showDream(found);
-  audio.music('home');
-  setTimeout(() => audio.doorOpen(), (wait - 0.25) * 1000);
+}
+
+/** Home, with the front door not yet opened: true again if the page was closed halfway through. */
+function awaitingDad(): boolean {
+  const s = game.get();
+  const ahead = step(s.player.pos, s.player.facing);
+  return s.mapId === 'home' && !!s.flags.napTaken && !s.flags.gameComplete && !s.dialogue && ahead.x === DAD_SPOT.x && ahead.y === DAD_SPOT.y;
+}
+
+export function resumeReunion(): void {
+  if (!awaitingDad()) return;
+  audio.music(null);
+  reunite();
+}
+
+/** CK dreams the trail home. The scene is set behind the dream, and starts when it lifts. */
+function dreamHome(): void {
+  const found = game.get().inventory.filter((id) => SHINY_IDS.includes(id));
+  // The dream's music goes with the dream. What is left is a quiet house.
+  void showDream(found).then(() => audio.music(null));
+  reunite();
 }
 
 export function useGameEvents(): void {
@@ -169,7 +185,7 @@ export function useGameEvents(): void {
         case 'warp': {
           hushCaption();
           stage.clear();
-          void dreamHome();
+          dreamHome();
           break;
         }
         case 'dig-empty':
@@ -380,10 +396,14 @@ export function useGameEvents(): void {
           } else if (event.flag === 'gameComplete') {
             // "Did you miss me?" CK has only the one answer.
             setScene(true);
-            setTimeout(() => setScene(false), CREDITS_AFTER_MS + 1200);
-            fx.bubble('♥', 2.2);
+            stage.answer();
+            setTimeout(() => {
+              stage.endReunion();
+              setScene(false);
+            }, CREDITS_AFTER_MS + 1200);
+            fx.bubble('♥', 2.4);
             fx.hearts(game.get().player.pos);
-            audio.purr(2.2);
+            audio.purr(3);
           }
           break;
         case 'echo': {

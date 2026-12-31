@@ -358,6 +358,34 @@ class AudioEngine {
     this.noise(0.16, 0.2, 320);
     this.tone(82, 0.16, 'triangle', 0.16, 0, this.sfx, 55);
   }
+  /** Dad, whistling to himself. He has only ever had the one tune. */
+  whistle(level = 1, delay = 0): void {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime + delay;
+    const tune: [note: number, at: number, len: number][] = [
+      [79, 0, 0.2],
+      [84, 0.2, 0.34],
+      [83, 0.56, 0.16],
+      [81, 0.73, 0.16],
+      [79, 0.9, 0.5],
+    ];
+    for (const [n, at, len] of tune) this.tone(midi(n) * 0.97, len + 0.08, 'sine', 0.075 * level, t + at, this.sfx, midi(n));
+  }
+  /** Keys, and the right one second. */
+  keys(): void {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    [3100, 3900, 3500].forEach((f, i) => this.tone(f, 0.07, 'triangle', 0.035, t + i * 0.045));
+    this.tone(420, 0.05, 'square', 0.06, t + 0.17);
+  }
+  /** A cat, at speed, into somebody's arms: a soft thump, and a warm chord under it. */
+  embrace(): void {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.noise(0.14, 0.2, 380);
+    this.tone(92, 0.18, 'triangle', 0.16, t, this.sfx, 60);
+    [48, 60, 64, 67, 72, 76].forEach((n, i) => this.tone(midi(n), 2.8 - i * 0.15, i ? 'sine' : 'triangle', 0.075, t + 0.05 + i * 0.045));
+  }
   dart(): void {
     this.tone(1800, 0.12, 'sawtooth', 0.08, 0, this.sfx, 300);
   }
@@ -407,10 +435,43 @@ class AudioEngine {
   yawn(): void {
     this.tone(640, 0.55, 'triangle', 0.07, 0, this.sfx, 280);
   }
-  /** A purr: a low, soft rumble with no edges. */
+  /**
+   * A purr: a soft rattle twenty-five times a second, in on one breath and out
+   * on the next. The rattle is what a phone speaker can play; the hum under it is for headphones.
+   */
   purr(seconds = 1.2): void {
-    this.tone(46, seconds, 'sawtooth', 0.035);
-    this.tone(92, seconds, 'triangle', 0.025);
+    if (!this.ctx || !this.sfx || !this.noiseBuf) return;
+    const t = this.ctx.currentTime;
+    const breath = this.ctx.createGain();
+    breath.gain.setValueAtTime(0, t);
+    const each = seconds / Math.max(1, Math.round(seconds / 1.1));
+    for (let i = 0; i * each < seconds - 0.01; i++) {
+      breath.gain.linearRampToValueAtTime(i % 2 ? 0.12 : 0.18, t + (i + 0.35) * each);
+      breath.gain.linearRampToValueAtTime(i + 1 < seconds / each - 0.01 ? 0.05 : 0, t + (i + 1) * each);
+    }
+    const rattle = this.ctx.createGain();
+    rattle.gain.value = 0.5;
+    const flutter = this.ctx.createOscillator();
+    flutter.frequency.value = 25;
+    const depth = this.ctx.createGain();
+    depth.gain.value = 0.5;
+    flutter.connect(depth).connect(rattle.gain);
+    const air = this.ctx.createBufferSource();
+    air.buffer = this.noiseBuf;
+    air.loop = true;
+    const chest = this.ctx.createBiquadFilter();
+    chest.type = 'lowpass';
+    chest.frequency.value = 480;
+    air.connect(chest).connect(rattle);
+    const hum = this.ctx.createOscillator();
+    hum.type = 'triangle';
+    hum.frequency.value = 75;
+    hum.connect(rattle);
+    rattle.connect(breath).connect(this.sfx);
+    for (const node of [air, flutter, hum]) {
+      node.start(t);
+      node.stop(t + seconds + 0.05);
+    }
   }
 
   /**

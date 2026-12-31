@@ -191,3 +191,81 @@ export function drawKeeperGlints(ctx: CanvasRenderingContext2D, map: GameMap, na
     ctx.fillRect(x - 1, y - 3, 2, 2);
   });
 }
+
+// ── the front door ────────────────────────────────────────────────────────
+
+/** The colour the dream ends on, and the colour the door opens on. */
+export const DOORLIGHT = '255,243,207';
+
+/** The door itself, in its frame: shut, or swinging in with the whole day behind it. */
+export function drawFrontDoor(ctx: CanvasRenderingContext2D, at: Vec2, open: number): void {
+  const x = at.x * T;
+  const y = at.y * T;
+  ctx.fillStyle = '#2a170d';
+  ctx.fillRect(x, y, T, T);
+  ctx.fillStyle = `rgba(${DOORLIGHT},${0.35 + open * 0.65})`;
+  ctx.fillRect(x + 2, y, T - 4, T);
+  // Hinged on the left, so it narrows to its own edge.
+  const w = Math.max(4, Math.round(((T - 4) * (1 - open * 0.86)) / 2) * 2);
+  ctx.fillStyle = '#7a4a2a';
+  ctx.fillRect(x + 2, y, w, T);
+  ctx.fillStyle = '#93603a';
+  ctx.fillRect(x + 4, y + 2, Math.max(0, w - 4), 2);
+  if (w > 12) {
+    ctx.fillStyle = '#5c351d';
+    ctx.fillRect(x + 6, y + 8, w - 8, 2);
+    ctx.fillRect(x + 6, y + 20, w - 8, 2);
+    ctx.fillStyle = '#f2c14e';
+    ctx.fillRect(x + w - 4, y + 14, 2, 2);
+  }
+}
+
+/**
+ * The day coming in with whoever opened the door: a fan of it up the floor,
+ * and the same pool the beam made in the Hollow. It lies on the boards, under
+ * everybody's feet, so nobody standing in it is bleached by it.
+ */
+export function drawDoorlight(ctx: CanvasRenderingContext2D, at: Vec2, open: number, time: number): void {
+  if (open <= 0) return;
+  const x = at.x * T + T / 2;
+  const y = at.y * T;
+  const sway = 1 + Math.sin(time * 0.5) * 0.04;
+  ctx.globalCompositeOperation = 'lighter';
+  const reach = T * 6 * open;
+  // Two fans, one inside the other, so the edge of the light is soft but still made of blocks.
+  for (const [spread, strength] of [
+    [1.35, 0.14],
+    [1, 0.2],
+  ] as const) {
+    const fan = ctx.createLinearGradient(0, y, 0, y - reach);
+    fan.addColorStop(0, `rgba(255,214,130,${strength * open * sway})`);
+    fan.addColorStop(1, 'rgba(255,214,130,0)');
+    ctx.fillStyle = fan;
+    ctx.beginPath();
+    ctx.moveTo(x - T * 0.45, y);
+    ctx.lineTo(x + T * 0.45, y);
+    ctx.lineTo(x + T * (0.45 + 2 * open) * spread, y - reach);
+    ctx.lineTo(x - T * (0.45 + 1.6 * open) * spread, y - reach);
+    ctx.closePath();
+    ctx.fill();
+  }
+  const pool = ctx.createRadialGradient(x, y - T * 1.2, 0, x, y - T * 1.2, T * 3.4);
+  pool.addColorStop(0, `rgba(255,214,130,${0.22 * open * sway})`);
+  pool.addColorStop(1, 'rgba(255,214,130,0)');
+  ctx.fillStyle = pool;
+  ctx.fillRect(x - T * 3.4, y - T * 4.6, T * 6.8, T * 4.6);
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+/** The house as the Hollow left it: dusky, with one light. It falls away from the door, and the door reaches CK's bed. */
+export function drawHouseDusk(ctx: CanvasRenderingContext2D, map: GameMap, at: Vec2, open: number): void {
+  const x = at.x * T + T / 2;
+  const y = at.y * T - T;
+  const far = T * 12;
+  const dusk = ctx.createRadialGradient(x, y, T * 2, x, y, far);
+  dusk.addColorStop(0, `rgba(28,12,20,${0.5 * (1 - open)})`);
+  dusk.addColorStop(0.32, `rgba(28,12,20,${0.5 - 0.38 * open})`);
+  dusk.addColorStop(1, 'rgba(28,12,20,0.6)');
+  ctx.fillStyle = dusk;
+  ctx.fillRect(-far, -far, map.width * T + far * 2, map.height * T + far * 2);
+}
