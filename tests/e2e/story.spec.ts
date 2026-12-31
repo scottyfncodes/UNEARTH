@@ -81,7 +81,7 @@ test('a finished journey ends on Dad, the numbers, and the hum', async ({ page }
       'unearth.save.v2',
       JSON.stringify({
         mapId: 'home',
-        player: { pos: { x: 12, y: 8 }, facing: 'left' },
+        player: { pos: { x: 8, y: 8 }, facing: 'left' },
         hearts: 3,
         maxHearts: 3,
         inventory: ['idol_sunstone', 'moon_seal', 'keepers_bell'],
@@ -94,9 +94,15 @@ test('a finished journey ends on Dad, the numbers, and the hum', async ({ page }
   await page.goto('/?debug=1');
   await page.getByRole('button', { name: 'Keep digging' }).click();
 
-  await press(page, 'Interact');
+  // Closed halfway through the homecoming: it plays again from the whistle, and nothing can hurry it.
+  await expect(page.locator('.game-root--scene')).toHaveCount(1);
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowRight');
   const dialogue = page.getByTestId('dialogue');
-  await expect(dialogue).toContainText("I'm home");
+  await expect(dialogue).not.toBeVisible();
+  // Dad speaks first, once CK has said hello.
+  await expect(dialogue).toContainText("I'm home", { timeout: 20_000 });
+  expect(await pos(page)).toEqual({ x: 8, y: 8 });
   await readThrough(page);
 
   const ending = page.getByTestId('ending');
@@ -105,6 +111,12 @@ test('a finished journey ends on Dad, the numbers, and the hum', async ({ page }
   await expect(ending).toContainText('begins, very quietly, to hum');
   await page.getByRole('button', { name: 'Keep exploring' }).click();
   await expect(ending).not.toBeVisible();
+
+  // And CK has its paws back, with Dad on his feet beside it.
+  await expect(page.locator('.game-root--scene')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Interact', exact: true })).toHaveText('Talk');
+  await press(page, 'Move right', 2);
+  expect((await pos(page)).x).toBeGreaterThan(8);
 });
 
 test('the buttons say what they would do, and the journal maps where CK has been', async ({ page }) => {
@@ -203,10 +215,9 @@ test('the nap in the Hollow plays out: CK lies down, dreams, and Dad comes in th
   await page.getByTestId('dream').dispatchEvent('click');
   await expect(page.getByTestId('dream')).toHaveCount(0);
 
-  // Dad walks over, and only then is there somebody to talk to.
-  await expect(page.locator('.game-root--scene')).toHaveCount(0);
-  await expect(paw).toHaveText('Talk');
-  await press(page, 'Interact');
-  await expect(page.getByTestId('dialogue')).toBeVisible();
+  // The reunion plays out without a word, and then Dad has something to say.
+  await expect(page.locator('.game-root--scene')).toHaveCount(1);
+  await expect(page.getByTestId('dialogue')).not.toBeVisible();
+  await expect(page.getByTestId('dialogue')).toBeVisible({ timeout: 20_000 });
   expect(errors).toEqual([]);
 });

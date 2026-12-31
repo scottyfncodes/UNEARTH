@@ -15,7 +15,7 @@ import { TitleScreen } from './TitleScreen';
 import { Ending } from './Ending';
 import { CardOverlay, ChapterCard, useUi } from './Overlays';
 import { Dream } from './Dream';
-import { CREDITS_AFTER_MS, useGameEvents } from './useGameEvents';
+import { CREDITS_AFTER_MS, resumeReunion, useGameEvents } from './useGameEvents';
 import { useGameState } from './useGameState';
 
 const ENDING_SEEN = 'unearth.endingSeen.v2';
@@ -57,6 +57,7 @@ export function App() {
     const s = game.get();
     const map = MAPS[s.mapId]!;
     audio.music(map.region);
+    resumeReunion();
     // A brand-new game opens on the prologue's title card.
     if (!s.flags.dadLeft && map.chapter) setTimeout(() => showChapter(map.chapter!), 250);
   };

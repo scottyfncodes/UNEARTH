@@ -15,12 +15,13 @@ import { TILE_SIZE } from './constants';
 import { PALETTES } from './palette';
 import { drawAnimatedTiles, renderTerrain } from './tiles';
 import { drawEntity } from './entities';
-import { drawCK, drawNpc, NAP_AFTER } from './ck';
+import { bagSprite, drawCK, drawCKAct, drawDadSeated, drawNpc, hatSprite, NAP_AFTER, silhouette } from './ck';
 import { blit } from './pixel';
 import { itemSprite } from './sprites';
 import { drawFxGround, drawFxWorld, drawIrisAndBanner, drawOverlays, drawParticles, fx, shakeOffset } from './fx';
 import { drawSurround } from './surround';
-import { drawHollowLight, drawKeeperGlints, drawRoomLight, drawVignette } from './atmosphere';
+import { drawDoorlight, drawFrontDoor, drawHollowLight, drawHouseDusk, drawKeeperGlints, drawRoomLight, drawVignette } from './atmosphere';
+import { BED, DAD_SPOT, type ReunionFrame } from './reunion';
 import { stage } from './stage';
 import { pawAffordance } from '@/game/affordance';
 import { MAPS } from '@/content/maps';
@@ -42,9 +43,11 @@ export interface View {
   idle: number;
   /** Top-left of the visible window, in world pixels. */
   camera: Vec2;
-  /** Size of the visible window (the canvas), in world pixels. */
+  /** Size of the visible window, in world pixels. */
   width: number;
   height: number;
+  /** Canvas pixels per world pixel: 1, except when the camera leans in. */
+  zoom: number;
 }
 
 /**
@@ -185,16 +188,25 @@ function drawSunbeam(ctx: CanvasRenderingContext2D, map: GameMap, time: number):
 export function drawFrame(ctx: CanvasRenderingContext2D, map: GameMap, state: GameState, view: View): void {
   ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = PALETTES[map.region].bg;
-  ctx.fillRect(0, 0, view.width, view.height);
+  ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
 
+  const { zoom } = view;
   const shake = shakeOffset();
   ctx.save();
-  ctx.translate(Math.round(shake.x - view.camera.x), Math.round(shake.y - view.camera.y));
+  // Whole canvas pixels, so tiles never show a seam, however close the camera is.
+  ctx.translate(Math.round((shake.x - view.camera.x) * zoom), Math.round((shake.y - view.camera.y) * zoom));
+  ctx.scale(zoom, zoom);
 
   drawSurround(ctx, map, view.camera, view.width, view.height);
   ctx.drawImage(terrainFor(map, state), 0, 0);
   drawAnimatedTiles(ctx, map, view.time);
 
+  const reunion = stage.reunionInfo();
+  const door = map.exits[0]?.at;
+  if (reunion && door) {
+    drawFrontDoor(ctx, door, reunion.door);
+    drawDoorlight(ctx, door, reunion.door, view.time);
+  }
   drawTimedGround(ctx, map, state, view);
   drawFxGround(ctx);
 
@@ -223,6 +235,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, map: GameMap, state: Ga
       },
     });
   }
+  if (reunion) drawables.push(...reunionDrawables(ctx, reunion, view.time));
   for (const d of map.dressing) {
     if (!d.solid) continue;
     drawables.push({
@@ -246,7 +259,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, map: GameMap, state: Ga
   drawables.sort((a, b) => a.y - b.y);
 
   const ckRow = view.pos.y;
-  let ckDrawn = false;
+  let ckDrawn = !!reunion;
   const drawPlayer = () => {
     // CK's shadow stays on the ground while CK is in the air.
     if (view.hop > 0) {
@@ -309,6 +322,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, map: GameMap, state: Ga
     drawSunbeam(ctx, map, view.time);
     drawKeeperGlints(ctx, map, stage.napInfo()?.t ?? null);
   }
+  if (reunion && door) drawHouseDusk(ctx, map, door, reunion.door);
   drawFocusMarker(ctx, state, view);
   drawBubble(ctx, view);
   drawFxWorld(ctx);
@@ -353,13 +367,14 @@ export function drawFrame(ctx: CanvasRenderingContext2D, map: GameMap, state: Ga
   }
 
   ctx.restore();
-  drawVignette(ctx, map, view.width, view.height);
-  drawOverlays(ctx, view.width, view.height);
+  const { width, height } = ctx.canvas;
+  drawVignette(ctx, map, width, height);
+  drawOverlays(ctx, width, height);
   drawIrisAndBanner(
     ctx,
-    view.width,
-    view.height,
-    { x: view.pos.x * T + T / 2 - view.camera.x, y: view.pos.y * T + T / 2 - view.camera.y },
+    width,
+    height,
+    { x: (view.pos.x * T + T / 2 - view.camera.x) * zoom, y: (view.pos.y * T + T / 2 - view.camera.y) * zoom },
     T,
   );
 }
@@ -371,7 +386,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, map: GameMap, state: Ga
  * something".
  */
 function drawFocusMarker(ctx: CanvasRenderingContext2D, state: GameState, view: View): void {
-  if (view.hop > 0 || fx.isHolding() || fx.isDigging() || stage.napInfo() || stage.isAsleep()) return;
+  if (view.hop > 0 || fx.isHolding() || fx.isDigging() || stage.napInfo() || stage.reunionInfo()) return;
   const aff = pawAffordance(MAPS, state);
   if (!aff || aff.verb === 'Sniff') return;
   if (aff.at.x === state.player.pos.x && aff.at.y === state.player.pos.y) return;
@@ -540,6 +555,62 @@ function drawSnooze(ctx: CanvasRenderingContext2D, view: View): void {
   ctx.globalAlpha = 1;
 }
 
+function shadow(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number): void {
+  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, T * 0.1, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/** Dad, CK and the shopping, wherever the reunion has got to. */
+function reunionDrawables(ctx: CanvasRenderingContext2D, f: ReunionFrame, time: number): { y: number; draw: () => void }[] {
+  const { ck, dad } = f;
+  const out: { y: number; draw: () => void }[] = [];
+  if (!ck.lap) {
+    out.push({
+      y: ck.pos.y + 0.01,
+      draw: () => {
+        // In its bed CK is a little way up off the floor.
+        const inBed = ck.pos === BED ? (T * 3) / 16 : 0;
+        const lift = ck.hop * T * 0.5 + inBed;
+        if (ck.act === 'gallop') shadow(ctx, ck.pos.x * T + T / 2, ck.pos.y * T + T * 0.9, T * (0.36 - ck.hop * 0.1));
+        drawCKAct(ctx, ck.act, ck.facing, ck.pos.x * T, ck.pos.y * T - lift, T, time);
+      },
+    });
+  }
+  if (!dad) return out;
+  const x = dad.pos.x * T;
+  const y = dad.pos.y * T;
+  if (dad.pose === 'stand') {
+    out.push({
+      y: dad.pos.y,
+      draw: () => {
+        const bob = dad.walking ? Math.abs(Math.sin(dad.pos.y * Math.PI * 1.5)) * T * 0.07 : 0;
+        shadow(ctx, x + T / 2, y + T * 0.9, T * 0.34);
+        drawNpc(ctx, 'dadGroceries', x, y - bob, T, time);
+        // Against the light he is only a shape, and a hat.
+        const dark = Math.min(1, Math.max(0, (dad.pos.y - DAD_SPOT.y - 0.4) / 1.4));
+        if (dark > 0) {
+          ctx.globalAlpha = dark;
+          blit(ctx, silhouette('dadGroceries', '#4a2a22'), x, y - bob, T);
+          ctx.globalAlpha = 1;
+        }
+      },
+    });
+    return out;
+  }
+  out.push({
+    y: dad.pos.y,
+    draw: () => {
+      shadow(ctx, x - T * 0.75, y + T * 0.92, T * 0.3);
+      blit(ctx, bagSprite(), x - T * 1.25, y, T);
+      shadow(ctx, x + T / 2, y + T * 0.96, T * 0.8);
+      drawDadSeated(ctx, f, x + T / 2, y + T, T / 16, time);
+    },
+  });
+  return out;
+}
+
 /** CK's little thought bubble — "?" at a curiosity, "!" at a surprise, "…" at a sniff. */
 function drawBubble(ctx: CanvasRenderingContext2D, view: View): void {
   const b = fx.bubbleInfo();
@@ -552,8 +623,10 @@ function drawBubble(ctx: CanvasRenderingContext2D, view: View): void {
   ctx.fillStyle = '#fbf6e8';
   ctx.strokeStyle = '#2a1a10';
   ctx.lineWidth = 1.5;
-  const w = T * 0.5 * pop;
-  const h = T * 0.44 * pop;
+  // A thought about somebody needs a bit more room than a thought about something.
+  const about = b.char === 'dad' ? 1.7 : 1;
+  const w = T * 0.5 * pop * about;
+  const h = T * 0.44 * pop * about;
   ctx.beginPath();
   ctx.roundRect(x - w / 2, y - h / 2, w, h, 4);
   ctx.fill();
@@ -563,7 +636,10 @@ function drawBubble(ctx: CanvasRenderingContext2D, view: View): void {
   ctx.lineTo(x - 7, y + h / 2 + 5);
   ctx.lineTo(x, y + h / 2 - 1);
   ctx.fill();
-  if (pop >= 1) {
+  if (pop >= 1 && b.char === 'dad') {
+    const hat = hatSprite();
+    ctx.drawImage(hat, 0, 0, 16, 5, Math.round(x - 11), Math.round(y - 4), 22, 7);
+  } else if (pop >= 1) {
     ctx.fillStyle = b.char === '!' ? '#c0392b' : b.char === '♥' ? '#e05a6a' : '#2a1a10';
     ctx.font = `bold ${Math.round(T * 0.34)}px monospace`;
     ctx.textAlign = 'center';

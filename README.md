@@ -142,8 +142,14 @@ they land on.
   the keepers' last mural: a small painted cat following a trail of shiny
   things all the way home. They are the shinies *you* found, in the order you
   found them, and the cat gets its colours back along the way (a tap wakes CK
-  early). CK wakes in its own bed with the hoard heaped beside it as Dad comes
-  in with the groceries.
+  early). Somebody in a hat is standing in the doorway at the end of it.
+- **And then he comes in.** The light the dream ends on is the light the front
+  door opens on. A whistle outside (the one Dad left with), an ear, keys; the
+  two of them see each other across the room, and nobody moves; then CK runs.
+  It all happens without a word, in the middle of the picture, closer than the
+  camera ever gets, and CK goes round once and lies down in his lap exactly as
+  it did in the Hollow. Dad talks afterwards. Close the page halfway and the
+  homecoming plays again.
 - **The journal has a map.** Every room CK has been to, laid out the way the
   journey goes down, with shinies and secret nooks found versus total in
   each — so going back somewhere is a decision, not a guess. Rooms not yet
@@ -219,6 +225,8 @@ src/
                            the one beam in the Hollow) and a region-tinted vignette
     stage.ts               stage directions: Dad walking to the door, CK circling before a nap.
                            For the eye only, so a reload halfway through loses nothing
+    reunion.ts             CK sees Dad again: the whole scene as one function of time, with
+                           its camera, so it can be re-timed and tested in one place
     dream.ts               the last mural come to life, laid out from the shinies CK found
     echo.ts                the mew's answer: which tiles ring back, and the ring drawn over the dark
     draw.ts                camera, depth sorting, darkness and the Sunstone's light, and the
@@ -307,4 +315,4 @@ end-to-end tests.
   title screen, d-pad (including turn-before-walk), Dig and Hop, the journal, the whole prologue (Dad's goodbye, the
   vase's find card, the old note, out the door into the Meadow), and the
   ending from a finished save, and the nap: the
-  Hollow, the dream, and Dad coming in the door.
+  Hollow, the dream, and the reunion, start to finish.

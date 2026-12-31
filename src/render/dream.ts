@@ -5,7 +5,7 @@
  * reaches the door it is CK.
  */
 import { hash } from './pixel';
-import { drawCK } from './ck';
+import { drawCK, silhouette } from './ck';
 import { itemSprite } from './sprites';
 import type { Direction } from '@/game/types';
 
@@ -148,17 +148,20 @@ function paintWall(w: number, h: number, path: Point[], length: number): HTMLCan
 
 /** The front door at the end of the trail, with the light on. */
 function drawDoor(ctx: CanvasRenderingContext2D, at: Point, glow: number): void {
-  const x = Math.round(at.x) - 13;
-  const y = Math.round(at.y) - 23;
+  const x = Math.round(at.x) - 16;
+  const y = Math.round(at.y) - 26;
   ctx.fillStyle = PAINT;
-  ctx.fillRect(x + 3, y, 20, 2);
-  ctx.fillRect(x + 1, y + 2, 24, 2);
-  ctx.fillRect(x, y + 4, 26, 32);
+  ctx.fillRect(x + 3, y, 26, 2);
+  ctx.fillRect(x + 1, y + 2, 30, 2);
+  ctx.fillRect(x, y + 4, 32, 35);
   ctx.fillStyle = '#e8a24a';
-  ctx.fillRect(x + 3, y + 5, 20, 31);
+  ctx.fillRect(x + 3, y + 5, 26, 34);
   ctx.globalAlpha = glow;
   ctx.fillStyle = LIGHT;
-  ctx.fillRect(x + 4, y + 6, 18, 30);
+  ctx.fillRect(x + 4, y + 6, 24, 33);
+  // Nothing on the trail is what the small cat is really following.
+  ctx.globalAlpha = Math.min(1, Math.max(0, (glow - 0.55) / 0.3));
+  ctx.drawImage(silhouette('dad', PAINT), x + 4, y + 15, 24, 24);
   ctx.globalAlpha = 1;
 }
 

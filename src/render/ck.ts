@@ -5,6 +5,7 @@
  */
 import type { Direction } from '@/game/types';
 import { baked, blit } from './pixel';
+import type { CkAct, ReunionFrame } from './reunion';
 
 const CK: Record<string, string> = {
   k: '#2a1a10',
@@ -89,6 +90,11 @@ const SLEEP = [
   '.koooooooooooOk.',
   '..kkkkkkkkkkkk..',
 ];
+
+// Asleep, but one ear has heard something.
+const SLEEP_EAR = [...SLEEP.slice(0, 5), '..kk............', '..kok......kkk..', ...SLEEP.slice(7)];
+// The same loaf with its eyes open.
+const LOAF = [...SLEEP.slice(0, 9), '.koWeooooooWeok.', '.koeeooooooeeokk', ...SLEEP.slice(11)];
 
 const UP = [
   '................',
@@ -268,6 +274,25 @@ const DAD = [
   '...kkkkk.kkkkk..',
 ];
 
+// Tail straight up like a flagpole: a cat that is very pleased to see you.
+const GREET = [
+  '................',
+  '.kk......kk..kk.',
+  '.kok.....kokkok.',
+  '.kok....kpooopok',
+  '.kok....koOoOook',
+  '.kok...koooooWek',
+  '.kok...koooooeek',
+  '.kok...koooowwpk',
+  '.kok....kowwwwk.',
+  '.kokkkkkkcccyk..',
+  ...RIGHT.slice(10),
+];
+const GALLOP_OUT = [...GREET.slice(0, 13), '.kook.....kook..', 'kook.......kook.', 'kkk.........kkk.'];
+const GALLOP_IN = [...GREET.slice(0, 13), '...kook..kook...', '....kookkook....', '....kkkkkkk.....'];
+// Eyes squeezed shut, forehead first.
+const BUNT = [...GREET.slice(0, 5), '.kok...koooooook', '.kok...ooookkkok', ...GREET.slice(7)];
+
 const TORTOISE_PAL: Record<string, string> = { k: '#1f2a18', g: '#6f9a52', G: '#46703a', y: '#d6c08a', s: '#a3b872', e: '#1b1f1c' };
 const TORTOISE = [
   '................',
@@ -373,4 +398,141 @@ export function drawNpc(ctx: CanvasRenderingContext2D, sprite: string, x: number
   const bob =
     sprite === 'bat' ? Math.sin(time * 5) * size * 0.08 : sprite === 'magpie' ? (Math.floor(time * 2) % 3 === 0 ? -size * 0.04 : 0) : Math.sin(time * 1.6) * size * 0.015;
   blit(ctx, img, x, y + bob, size);
+}
+
+// ── the reunion ───────────────────────────────────────────────────────────
+
+const ACTS: Record<Exclude<CkAct, 'circle'>, [string, string[]]> = {
+  asleep: ['sleep', SLEEP],
+  ear: ['sleep-ear', SLEEP_EAR],
+  awake: ['loaf', LOAF],
+  sit: ['sit', SIT],
+  greet: ['greet', GREET],
+  gallop: ['gallop-out', GALLOP_OUT],
+  bunt: ['bunt', BUNT],
+  content: ['loaf', LOAF],
+  blink: ['sleep', SLEEP],
+};
+
+/** CK as the reunion directs it, rather than as the idle clock would have it. */
+export function drawCKAct(ctx: CanvasRenderingContext2D, act: CkAct, facing: Direction, x: number, y: number, size: number, time: number): void {
+  if (act === 'circle') return drawCK(ctx, x, y, size, { facing, walking: true, time });
+  const [id, rows] = act === 'gallop' && Math.floor(time * 9) % 2 ? (['gallop-in', GALLOP_IN] as const) : ACTS[act];
+  const loaf = act === 'asleep' || act === 'awake' || act === 'content' || act === 'blink';
+  const breath = loaf && Math.sin(time * 1.8) <= 0 ? size / 32 : 0;
+  const quiver = act === 'greet' && Math.floor(time * 14) % 2 ? size / 32 : 0;
+  const side = act === 'greet' || act === 'gallop' || act === 'bunt';
+  blit(ctx, frame(id, rows as string[]), x + quiver, y + breath, size, side && facing === 'left');
+}
+
+/** Dad's hat on its own: what CK thinks about, and what CK knocks crooked. */
+export function hatSprite(askew = false): HTMLCanvasElement {
+  return baked(
+    `hat:${askew ? 1 : 0}`,
+    (p) => {
+      const hat = DAD.slice(0, 5);
+      // Tipped by whole pixels, column by column, so it stays on the grid.
+      for (let x = 0; x < 16; x++) p.rows(hat.map((row) => row[x]!), DAD_PAL, x, askew ? 2 - Math.round((x / 15) * 2) : 0);
+    },
+    16,
+    9,
+  );
+}
+
+const SEAT_W = 28;
+const SEAT_H = 26;
+type Shape = [x: number, y: number, w: number, h: number, color: string];
+
+/** Paints some blocks and then the game's dark outline round the lot. */
+function outlined(id: string, shapes: Shape[]): HTMLCanvasElement {
+  return baked(
+    id,
+    (p) => {
+      for (const [x, y, w, h] of shapes) {
+        p.rect(x - 1, y, w + 2, h, DAD_PAL.k!);
+        p.rect(x, y - 1, w, h + 2, DAD_PAL.k!);
+      }
+      for (const [x, y, w, h, c] of shapes) p.rect(x, y, w, h, c);
+    },
+    SEAT_W,
+    SEAT_H,
+  );
+}
+
+const { g: SHIRT, G: SHIRT_D, p: JEANS, s: SKIN, b: HAIR, n: BOOT } = DAD_PAL as Record<'g' | 'G' | 'p' | 's' | 'b' | 'n', string>;
+const LEGS: Shape[] = [
+  [3, 19, 22, 4, JEANS],
+  [2, 20, 24, 3, JEANS],
+  [8, 23, 5, 2, BOOT],
+  [15, 23, 5, 2, BOOT],
+];
+const TORSO: Shape[] = [
+  [8, 11, 12, 10, SHIRT],
+  [7, 12, 14, 4, SHIRT],
+  [13, 12, 1, 9, SHIRT_D],
+];
+
+/**
+ * Dad sitting on his own floor, and CK in his lap: a 28x26 picture drawn in
+ * layers (him, the cat, the arm round the cat) at the world's pixel size.
+ */
+export function drawDadSeated(ctx: CanvasRenderingContext2D, f: ReunionFrame, footX: number, footY: number, u: number, time: number): void {
+  const dad = f.dad!;
+  const x0 = footX - (SEAT_W / 2) * u;
+  const y0 = footY - SEAT_H * u;
+  const layer = (img: HTMLCanvasElement, dx = 0, dy = 0) => ctx.drawImage(img, x0 + dx * u, y0 + dy * u, img.width * u, img.height * u);
+  const open = dad.pose === 'open';
+  layer(
+    outlined(
+      open ? 'seat:open' : 'seat:hold',
+      open
+        ? [...LEGS, ...TORSO, [2, 11, 6, 3, SHIRT], [20, 11, 6, 3, SHIRT], [0, 10, 2, 3, SKIN], [26, 10, 2, 3, SKIN]]
+        : [...LEGS, ...TORSO, [5, 13, 3, 7, SHIRT], [20, 13, 3, 7, SHIRT]],
+    ),
+  );
+  // Head: the same face he always has, with his hair showing where the hat has slipped.
+  const nod = dad.lean;
+  const { ck } = f;
+  const loaf = ck.act === 'content' || ck.act === 'blink';
+  // Eyes shut, or on the cat, or on the cat still coming.
+  const eyes = dad.eyesShut ? 'shut' : loaf ? 'down' : 'ahead';
+  const face = [...DAD.slice(5, 10)];
+  if (eyes === 'shut') face[1] = '....kHHsssHHk...';
+  if (eyes === 'down') [face[1], face[2]] = [face[2]!, face[1]!];
+  const head = baked(`seat:head:${eyes}`, (p) => {
+    p.rect(4, 2, 9, 4, DAD_PAL.k!);
+    p.rect(5, 2, 7, 3, HAIR);
+    p.rows(face, DAD_PAL, 0, 5);
+  });
+  layer(head, 6, 1 + nod);
+  layer(hatSprite(dad.hatAskew), 6, (dad.hatAskew ? 0 : 1) + nod);
+
+  if (!ck.lap) return;
+  drawCKAct(ctx, ck.act, ck.facing, x0 + Math.round(ck.lap.x) * u, y0 + Math.round(ck.lap.y) * u, 16 * u, time);
+  // One arm round CK, and once CK is settled the other hand goes to the top of its head.
+  layer(outlined(loaf ? 'seat:arm-low' : 'seat:arm', loaf ? [[3, 16, 3, 6, SHIRT], [5, 21, 3, 2, SKIN]] : [[5, 17, 3, 5, SHIRT], [7, 21, 4, 2, SKIN]]));
+  if (loaf) {
+    const stroke = Math.round(Math.sin(time * 2.1) * 1.4);
+    layer(outlined('seat:pet', [[16, 12, 6, 2, SHIRT], [12, 13, 4, 2, SKIN]]), stroke, 0);
+  } else layer(outlined('seat:arm2', [[20, 17, 3, 5, SHIRT], [17, 21, 4, 2, SKIN]]));
+}
+
+/** The shopping, put down in a hurry. */
+export function bagSprite(): HTMLCanvasElement {
+  return baked('bag', (p) => {
+    p.rect(4, 7, 8, 8, DAD_PAL.k!);
+    p.rect(5, 8, 6, 6, '#b98c55');
+    p.rect(5, 8, 6, 1, '#8a6436');
+    p.rect(6, 3, 1, 5, '#6fae4a');
+    p.rect(7, 2, 1, 6, '#8fcf5f');
+    p.rect(8, 4, 1, 4, '#6fae4a');
+    // The fancy fish, tail first.
+    p.rect(9, 5, 1, 3, '#7fb2c9');
+    p.rect(8, 4, 3, 1, '#a9d3e2');
+  });
+}
+
+/** Anyone at all, as one flat colour: a shadow, or a figure in a bright doorway. */
+export function silhouette(sprite: string, color: string): HTMLCanvasElement {
+  return baked(`sil:${sprite}:${color}`, (p) => (NPCS[sprite] ?? NPCS.dad!).rows.forEach((row, y) => [...row].forEach((ch, x) => ch !== '.' && p.px(x, y, color))));
 }

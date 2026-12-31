@@ -61,7 +61,7 @@ const home = buildMap({
     {
       kind: 'npc',
       id: 'npc_dad_home',
-      pos: { x: 11, y: 8 },
+      pos: { x: 7, y: 8 },
       name: 'Dad',
       sprite: 'dadGroceries',
       requiresFlag: 'napTaken',
@@ -1175,7 +1175,7 @@ const vault = buildMap({
       spriteId: 'hollow',
       line: 'In a single warm beam of light sits a smooth hollow in the stone, exactly cat-shaped. CK has never been so sure of anything. CK curls up. Just for a minute…',
       setsFlag: 'napTaken',
-      warpTo: { mapId: 'home', pos: { x: 12, y: 8 }, facing: 'left' },
+      warpTo: { mapId: 'home', pos: { x: 8, y: 8 }, facing: 'left' },
       afterLine: 'The perfect nap spot.',
     },
   ],

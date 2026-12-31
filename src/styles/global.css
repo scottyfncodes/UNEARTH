@@ -623,6 +623,7 @@ button.confirm--armed {
 /* Talk happens where your thumbs are, so the picture stays in view. The
    buttons wait underneath until it's over. */
 .touch-controls,
+.hud,
 .hud__status,
 .hud__bar {
   transition: opacity 0.18s ease;
@@ -631,8 +632,28 @@ button.confirm--armed {
 .game-root--talking .touch-controls,
 .game-root--talking .hud__status,
 .game-root--scene .touch-controls,
-.game-root--scene .hud__status {
+.game-root--scene .hud {
   opacity: 0;
+}
+
+/* With nothing to press and nothing to count, the picture can have the whole screen. */
+.game-viewport {
+  transition: top 0.9s ease, bottom 0.9s ease;
+}
+
+.game-root--scene .game-viewport {
+  top: 0;
+  bottom: 0;
+}
+
+.game-root--scene .toast {
+  bottom: calc(var(--safe-bottom) + 22px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-viewport {
+    transition: none;
+  }
 }
 
 .game-root--talking .touch-controls *,

@@ -59,6 +59,7 @@ export function GameCanvas() {
   const lastMapRef = useRef<string | null>(null);
   const cameraRef = useRef({ x: 0, y: 0 });
   const leadRef = useRef({ x: 0, y: 0 });
+  const zoomRef = useRef(1);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -86,6 +87,7 @@ export function GameCanvas() {
     });
 
     const lead = leadRef.current;
+    const calm = matchMedia('(prefers-reduced-motion: reduce)');
     const frame = (now: number) => {
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
@@ -166,7 +168,7 @@ export function GameCanvas() {
         wasLocked = locked;
       }
       const nudged = poked || state.player.facing !== lastFacing || lastMovedAt === time;
-      if (nudged || paused || isHopping() || fx.isDigging() || fx.isHolding() || time - lastMovedAt < 0.25) {
+      if (nudged || paused || stage.reunionInfo() || isHopping() || fx.isDigging() || fx.isHolding() || time - lastMovedAt < 0.25) {
         if (napping && nudged) {
           // Startled awake, and a little indignant about it.
           fx.bubble('!', 0.6);
@@ -191,15 +193,22 @@ export function GameCanvas() {
       const nap = stage.napInfo();
       const into = nap ? Math.min(1, nap.t / 0.35) : 0;
       const pos = nap ? { x: motion.x + (nap.at.x - motion.x) * into, y: motion.y + (nap.at.y - motion.y) * into } : { x: motion.x, y: motion.y };
-      const curled = nap?.lying || stage.isAsleep();
 
       // The camera leads a little in the direction CK is facing, so you see
       // more of where you're going than where you've been.
       const facing = LOOK[state.player.facing];
       lead.x += (facing.x * 0.9 - lead.x) * Math.min(1, dt * 3);
       lead.y += (facing.y * 0.9 - lead.y) * Math.min(1, dt * 3);
-      const aim = cameraTarget(map, nap ? nap.at : { x: motion.x + lead.x, y: motion.y + lead.y }, w, h);
-      const ease = Math.min(1, dt * (nap ? 2.2 : 8));
+      const reunion = stage.reunionInfo();
+      const shot = stage.shot(calm.matches);
+      zoomRef.current = shot ? shot.zoom : zoomRef.current + (1 - zoomRef.current) * Math.min(1, dt * 4);
+      if (Math.abs(zoomRef.current - 1) < 0.004) zoomRef.current = 1;
+      const zoom = zoomRef.current;
+      const viewW = Math.ceil(w / zoom);
+      const viewH = Math.ceil(h / zoom);
+      const aim = cameraTarget(map, shot?.focus ?? nap?.at ?? { x: motion.x + lead.x, y: motion.y + lead.y }, viewW, viewH);
+      // The reunion says exactly where to look; everything else is followed.
+      const ease = reunion ? 1 : Math.min(1, dt * (nap ? 2.2 : 8));
       camera.x += (aim.x - camera.x) * ease;
       camera.y += (aim.y - camera.y) * ease;
 
@@ -208,16 +217,17 @@ export function GameCanvas() {
       // movement reads as one continuous trot rather than a stutter.
       const walking = nap ? !nap.lying : time - lastMovedAt < 0.22 && !hop;
       drawFrame(ctx, map, state, {
-        pos,
+        pos: reunion ? reunion.ck.pos : pos,
         walking,
         facing: nap && !nap.lying ? nap.facing : state.player.facing,
         time,
         clock: gameClock,
         hop,
-        idle: curled ? NAP_AFTER : time - lastActiveAt,
+        idle: nap?.lying ? NAP_AFTER : time - lastActiveAt,
         camera,
-        width: w,
-        height: h,
+        width: viewW,
+        height: viewH,
+        zoom,
       });
       raf = requestAnimationFrame(frame);
     };

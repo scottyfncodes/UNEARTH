@@ -25,7 +25,7 @@ import { audio } from '@/engine/audio';
 import { haptics } from '@/engine/haptics';
 import { fx } from '@/render/fx';
 import { PALETTES } from '@/render/palette';
-import { KEEPER_GAP, KEEPERS_FROM, NAP_CIRCLE, NAP_SECONDS, stage } from '@/render/stage';
+import { KEEPER_GAP, KEEPERS_FROM, NAP_CIRCLE, NAP_SECONDS, NAP_THOUGHT, stage } from '@/render/stage';
 import { createEngineContext } from '@/content/initialState';
 import { continueDialogue } from './typewriter';
 
@@ -114,6 +114,7 @@ function takeNap(at: Vec2): void {
     audio.yawn();
     fx.squash(1.16, 0.84, 0.3);
   }, NAP_CIRCLE * 1000);
+  setTimeout(() => fx.bubble('dad', NAP_SECONDS - NAP_THOUGHT + 0.4), NAP_THOUGHT * 1000);
   setTimeout(() => dispatch({ type: 'interact' }), NAP_SECONDS * 1000);
 }
 
